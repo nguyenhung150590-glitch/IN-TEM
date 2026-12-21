@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_print" android:title="In tem" android:icon="@android:drawable/ic_menu_gallery"/>
+    <item android:id="@+id/nav_data" android:title="Dữ liệu" android:icon="@android:drawable/ic_menu_agenda"/>
+    <item android:id="@+id/nav_settings" android:title="Cài đặt" android:icon="@android:drawable/ic_menu_preferences"/>
+</menu>
