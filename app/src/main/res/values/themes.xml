@@ -1,3 +1,11 @@
 <resources>
-    <style name="Theme.TemGia" parent="Theme.MaterialComponents.DayNight.NoActionBar"/>
+    <style name="Theme.TemGia" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="android:windowBackground">@color/surface_alt</item>
+        <item name="android:textColorPrimary">@color/text_main</item>
+    </style>
 </resources>
