@@ -1,26 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/surface_alt">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical" android:padding="16dp">
 
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="Dữ liệu giá hằng tuần" android:textStyle="bold" android:textSize="16sp"/>
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="Dán nội dung file CSV hoặc chọn file rồi bấm Nạp dữ liệu. Dòng đầu là tên cột: ma, ten, gia, khuyenmai, giathung, ghichu, donvi."/>
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        app:cardCornerRadius="12dp" app:cardElevation="0dp"
+        app:strokeWidth="1dp" app:strokeColor="@color/border">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="14dp">
 
-    <Button android:id="@+id/btnPickFile" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="Chọn file CSV" android:layout_marginTop="8dp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Dữ liệu giá hằng tuần" android:textStyle="bold" android:textSize="15sp" android:textColor="@color/text_main"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textColor="@color/text_mut"
+            android:text="Dán nội dung file CSV hoặc chọn file rồi bấm Nạp dữ liệu. Dòng đầu là tên cột: ma, ten, gia, khuyenmai, giathung, ghichu, donvi."/>
 
-    <EditText android:id="@+id/csvText" android:layout_width="match_parent" android:layout_height="200dp"
-        android:gravity="top|start" android:typeface="monospace" android:textSize="12sp"
-        android:layout_marginTop="8dp" android:background="#F3F5F1" android:inputType="textMultiLine"/>
+        <Button android:id="@+id/btnPickFile" style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Chọn file CSV" android:layout_marginTop="8dp"/>
 
-    <Button android:id="@+id/btnLoad" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="Nạp dữ liệu" android:layout_marginTop="8dp"/>
+        <EditText android:id="@+id/csvText" android:layout_width="match_parent" android:layout_height="200dp"
+            android:gravity="top|start" android:typeface="monospace" android:textSize="12sp"
+            android:layout_marginTop="10dp" android:background="@color/surface_alt" android:padding="8dp"
+            android:inputType="textMultiLine"/>
 
-    <TextView android:id="@+id/dataMsg" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"/>
+        <Button android:id="@+id/btnLoad"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Nạp dữ liệu" android:layout_marginTop="10dp"/>
+
+        <TextView android:id="@+id/dataMsg" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:textColor="@color/text_mut"/>
+    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 </LinearLayout>
 </ScrollView>
+
