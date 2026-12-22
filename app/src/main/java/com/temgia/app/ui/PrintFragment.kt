@@ -1,7 +1,10 @@
 package com.temgia.app.ui
 
+import android.Manifest
+import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,9 +12,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import com.google.zxing.integration.android.IntentIntegrator
 import com.temgia.app.LabelRenderer
+import com.temgia.app.ScanActivity
 import com.temgia.app.PrinterInfo
 import com.temgia.app.PrinterStore
 import com.temgia.app.EscPosPrinter
@@ -148,22 +153,27 @@ class PrintFragment : Fragment() {
         }
     }
 
-    private fun startScan() {
-        IntentIntegrator.forSupportFragment(this)
-            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-            .setPrompt("Chĩa camera vào mã QR trên tem")
-            .setBeepEnabled(true)
-            .initiateScan()
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val value = result.data?.getStringExtra(ScanActivity.EXTRA_RESULT)
+            if (!value.isNullOrBlank() && _b != null) {
+                b.inputCode.setText(value)
+                find()
+            }
+        }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
-        if (result != null && result.contents != null) {
-            b.inputCode.setText(result.contents)
-            find()
+    private val cameraPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanLauncher.launch(Intent(requireContext(), ScanActivity::class.java))
+        else if (_b != null) b.msg.text = "Cần cho phép dùng camera để quét mã."
+    }
+
+    private fun startScan() {
+        val ctx = requireContext()
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            scanLauncher.launch(Intent(ctx, ScanActivity::class.java))
         } else {
-            super.onActivityResult(requestCode, resultCode, data)
+            cameraPermLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
