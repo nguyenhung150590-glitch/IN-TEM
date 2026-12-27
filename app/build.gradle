@@ -38,6 +38,8 @@ android {
 }
 
 dependencies {
+    // Đồng bộ phiên bản kotlin-stdlib tránh trùng class giữa androidx.core và ML Kit
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     // FileProvider cho camera OCR (chụp ảnh độ phân giải đầy đủ)
     implementation 'androidx.core:core:1.13.1'
     // Trình quét mã vạch của Google (quét live)
