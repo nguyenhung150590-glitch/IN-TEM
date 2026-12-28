@@ -345,7 +345,7 @@ public class MainActivity extends Activity {
     }
 
     private void processOcrBytes(final int id, final byte[] bytes) {
-        final Bitmap bmp = decodeScaled(bytes, 1600);
+        final Bitmap bmp = decodeScaled(bytes, 2400);
         if (bmp == null) {
             replyError(id, "Định dạng ảnh không hợp lệ.");
             return;

@@ -263,12 +263,12 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
       <div class="ft">
         <div class="fr"><span>Loại tem</span><select id="o-type"><option value="thuong">Tem thường (75 × 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="a4">In A4 (297 × 210 mm)</option></select></div>
         <div class="fr"><span>Tên sản phẩm</span><textarea id="o-name" placeholder="Tên sản phẩm đọc từ tem"></textarea></div>
-        <div class="fr"><span>Giá bán (đồng)</span><input id="o-price" inputmode="numeric" placeholder="33500"></div>
+        <div class="fr"><span>Giá bán (đồng)</span><input id="o-price" inputmode="numeric" placeholder="tự tách từ tem"></div>
         <div class="fr"><span>Đơn vị</span><input id="o-unit" value="Gói" placeholder="Gói, Lốc, Chai…"></div>
-        <div class="fr"><span>Giá gốc (nếu có)</span><input id="o-oprice" inputmode="numeric" placeholder="215000"></div>
-        <div class="fr hl"><span>Giá thùng (đồng)</span><input id="o-cprice" inputmode="numeric" placeholder="268000"></div>
-        <div class="fr hl"><span>SL / thùng</span><input id="o-cqty" inputmode="numeric" placeholder="30"></div>
-        <div class="fr"><span>Nội dung KM</span><input id="o-km" placeholder="MUA 2 TẶNG 1"></div>
+        <div class="fr"><span>Giá gốc (nếu có)</span><input id="o-oprice" inputmode="numeric" placeholder="để trống nếu không có"></div>
+        <div class="fr hl"><span>Giá thùng (đồng)</span><input id="o-cprice" inputmode="numeric" placeholder="để trống nếu không có"></div>
+        <div class="fr hl"><span>SL / thùng</span><input id="o-cqty" inputmode="numeric" placeholder="tự tính nếu có tiết kiệm"></div>
+        <div class="fr"><span>Nội dung KM</span><input id="o-km" placeholder="vd MUA 2 TẶNG 1"></div>
         <div class="fr"><span>Mã SP / QR</span><input id="o-code" inputmode="numeric" placeholder="tự quét QR nếu có"></div>
         <div class="fr"><span>Vị trí kệ</span><input id="o-loc" placeholder="K37 M1 VT2 TB1"></div>
         <div class="fr"><span>Áp dụng từ ngày</span><input id="o-d1" type="date"></div>
@@ -3357,14 +3357,31 @@ async function printQueue() {
 }
 
 // ---------- OCR bóc tách tem giá ----------
+function normOcrNum(str) {
+  return String(str || '')
+    .replace(/(\d[\d.,\s]*)[oO]/g, '$10')
+    .replace(/[oO](?=[\d.,]*\d)/g, '0')
+    .replace(/(\d)[lI|](?=\d)/g, '$11')
+    .replace(/(?<=\d)[lI|](\d)/g, '1$1');
+}
 function parseMoneyToken(str) {
-  const cleaned = String(str || '').replace(/[oO]/g, '0').replace(/\s+/g, '');
+  const cleaned = normOcrNum(str).replace(/\s+/g, '');
   const m = cleaned.match(/(\d{1,3}(?:[.,]\d{3})+|\d{4,7})/);
   if (!m) return 0;
   return parseInt(m[1].replace(/[.,]/g, ''), 10) || 0;
 }
+function hasDateNoise(s) {
+  const f = fold(s);
+  if (/ap\s*dung|ngay|hsd|nsx|han\s*su\s*dung/.test(f)) return true;
+  if (/\d{1,2}\s*[/.\-lI]\s*\d{1,2}\s*[/.\-lI]\s*20\d{2}/.test(s)) return true;
+  if (/\b\d{1,2}\/\d{1,2}\s*[-–]\s*\d{1,2}\/\d{1,2}/.test(s)) return true;
+  return false;
+}
+function isLikelyYear(val, hasSep, hasUnit) {
+  return !hasSep && !hasUnit && val >= 2020 && val <= 2035;
+}
 function parseOcrDates(text) {
-  const ms = [...String(text || '').matchAll(/(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(20\d{2})/g)];
+  const ms = [...String(text || '').matchAll(/(\d{1,2})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(20\d{2})/g)];
   const toIso = m => m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
   return [ms[0] ? toIso(ms[0]) : '', ms[1] ? toIso(ms[1]) : ''];
 }
@@ -3379,8 +3396,22 @@ function parseOcrUnit(text) {
   }
   return 'Gói';
 }
+function boxValid(l) {
+  return l && typeof l.top === 'number' && typeof l.left === 'number' && l.height > 0 && l.width > 0;
+}
+function mergeBox(a, b) {
+  if (!boxValid(a) && !boxValid(b)) return { top: 0, left: 0, width: 0, height: 0 };
+  if (!boxValid(a)) return { top: b.top, left: b.left, width: b.width, height: b.height };
+  if (!boxValid(b)) return { top: a.top, left: a.left, width: a.width, height: a.height };
+  const top = Math.min(a.top, b.top), left = Math.min(a.left, b.left);
+  const right = Math.max(a.left + a.width, b.left + b.width), bottom = Math.max(a.top + a.height, b.top + b.height);
+  return { top, left, width: right - left, height: bottom - top };
+}
 function parseOcrResult(r) {
-  const raw = String(r.text || ''), allLines = Array.isArray(r.lines) && r.lines.length ? r.lines.slice() : raw.split('\n').map(t => ({ text: t, height: 0 }));
+  const raw = String(r.text || '');
+  const allLines = (Array.isArray(r.lines) && r.lines.length ? r.lines : raw.split('\n').map(t => ({ text: t, top: 0, left: 0, width: 0, height: 0 })))
+    .map(l => ({ text: String(l.text || '').trim(), top: l.top || 0, left: l.left || 0, width: l.width || 0, height: l.height || 0 }))
+    .filter(l => l.text);
   const foldedAll = fold(raw);
   const out = { type: 'thuong', name: '', price: '', unit: 'Gói', oprice: '', cprice: '', cqty: '', km: '', code: '', loc: '', d1: '', d2: '' };
 
@@ -3393,8 +3424,16 @@ function parseOcrResult(r) {
   const hit = out.code ? findByCode(out.code) : null;
   if (hit) out.name = hit[1];
 
-  // 2. Xác định loại tem (KM vs thường)
-  if (/khuyen\s*mai|mua\s+\d+\s+tang|giam\s*gia|giam\s+\d+%|chi\s+[\d.,]+/.test(foldedAll)) out.type = 'km';
+  // 2. Xác định loại tem (KM vs thường) & anchor badge/KM
+  let badgeLine = null, kmLine = null, thungLine = null, locLine = null, dateLine = null;
+  for (const l of allLines) {
+    const lf = fold(l.text);
+    if (!badgeLine && /khuyen\s*mai/.test(lf)) badgeLine = l;
+    if (!kmLine && !/^khuyen\s*mai/.test(lf) && /mua\s+\d|tang\s+\d|giam\s+\d|chi\s+[\d.,]|combo|toi\s+da/.test(lf) && !/thung/.test(lf)) kmLine = l;
+    if (!locLine && /\bK\d{1,3}\s*M\d{1,2}(?:\s*VT\d{1,2})?(?:\s*TB\d{1,2})?\b/i.test(l.text)) locLine = l;
+    if (!dateLine && hasDateNoise(l.text)) dateLine = l;
+  }
+  if (badgeLine || /khuyen\s*mai|mua\s+\d+\s+tang|giam\s*gia|giam\s+\d+%|chi\s+[\d.,]+/.test(foldedAll)) out.type = 'km';
 
   // 3. Ngày áp dụng
   const [d1, d2] = parseOcrDates(raw);
@@ -3407,42 +3446,126 @@ function parseOcrResult(r) {
   // 5. Giá thùng + tiết kiệm mua thùng
   let thungSave = 0;
   for (const l of allLines) {
-    const lt = l.text || '', lf = fold(lt);
+    const lf = fold(l.text);
     if (/thung/.test(lf)) {
-      if (/tiet\s*kiem/.test(lf)) thungSave = parseMoneyToken(lt);
-      else { const cp = parseMoneyToken(lt); if (cp >= 10000) out.cprice = String(cp); }
-    } else if (/tiet\s*kiem/.test(lf) && out.type === 'km') {
-      // tiết kiệm trên tem giảm giá (bỏ qua không phải cprice)
+      if (/tiet\s*kiem/.test(lf)) thungSave = parseMoneyToken(l.text);
+      else {
+        const cp = parseMoneyToken(l.text);
+        if (cp >= 10000) { out.cprice = String(cp); thungLine = l; }
+      }
     }
   }
+  const cpriceNum = num(out.cprice);
 
   // 6. Đơn vị bán
   out.unit = parseOcrUnit(raw);
 
-  // 7. Giá bán chính: ưu tiên dòng có "đ/..." hoặc số giá lớn nhất theo bounding box
-  let bestPrice = 0, bestH = -1;
+  // 7. Thu thập ứng viên giá bán (hỗ trợ CẢ giá tách 2 dòng kiểu "33" + ".500đ/Lốc" và lọc bỏ năm 2020-2035!)
   const priceCandidates = [];
-  for (const l of allLines) {
-    const lt = (l.text || '').trim(), lf = fold(lt);
-    if (/thung|tiet\s*kiem|ap\s*dung|plu|xuat\s*xu|\d{1,2}\/\d{1,2}\/20\d{2}/.test(lf)) continue;
-    // Nối kiểu "33 .500" hoặc "4.700"
-    const norm = lt.replace(/[oO]/g, '0').replace(/(\d{1,3})\s*([.,])\s*(\d{3})/g, '$1.$3');
-    const pm = norm.match(/(\d{1,3}(?:\.\d{3})+|\d{4,7})\s*(?:d|đ)?(?:\s*\/\s*[a-zà-ỹ]+)?/i);
-    if (!pm) continue;
-    const val = parseInt(pm[1].replace(/\./g, ''), 10) || 0;
-    if (val < 500 || val > 50000000) continue;
-    priceCandidates.push({ val, h: l.height || 0, line: lt, hasSlash: /\//.test(lt) });
-    if ((l.height || 0) > bestH || ((l.height || 0) === bestH && /\//.test(lt))) {
-      bestH = l.height || 0; bestPrice = val;
+  const usedMergedLines = new Set();
+  const skipPriceLine = l => {
+    const lf = fold(l.text);
+    return /thung|tiet\s*kiem|plu|xuat\s*xu|%/.test(lf) || hasDateNoise(l.text);
+  };
+  const scorePrice = (val, opts) => {
+    if (val < 500 || val > 50000000) return -9999;
+    if (cpriceNum && val === cpriceNum) return -9999;
+    if (isLikelyYear(val, opts.hasSep, opts.hasUnit || opts.hasDong)) return -9999;
+    let sc = 0;
+    if (opts.merged) sc += 120;
+    if (opts.hasSep) sc += 100;
+    if (opts.hasSlash) sc += 65;
+    if (opts.hasDong) sc += 30;
+    if (val % 100 === 0) sc += 35;
+    if (val % 500 === 0) sc += 15;
+    if (opts.nearAnchor) sc += 40;
+    sc += Math.min(80, Math.round(opts.h || 0));
+    return sc;
+  };
+  const isNearLabel = (box) => {
+    if (!boxValid(box)) return false;
+    const refs = [badgeLine, kmLine, thungLine, locLine, dateLine].filter(boxValid);
+    if (!refs.length) return false;
+    return refs.some(rf => {
+      const vDist = Math.max(0, box.top - (rf.top + rf.height), rf.top - (box.top + box.height));
+      const hOverlap = Math.min(box.left + box.width, rf.left + rf.width + rf.width * 0.8) - Math.max(box.left, rf.left - rf.width * 0.8);
+      return vDist <= Math.max(rf.height * 6, 280) && hOverlap >= -40;
+    });
+  };
+
+  // 7a. Ghép cặp 2 dòng tách kiểu "33" (to bên trái) + ".500đ/Lốc" (nhỏ bên phải)
+  for (let i = 0; i < allLines.length; i++) {
+    const a = allLines[i];
+    if (skipPriceLine(a)) continue;
+    const aDigits = normOcrNum(a.text).replace(/\s+/g, '');
+    if (!/^\d{1,3}$/.test(aDigits)) continue;
+    for (let j = 0; j < allLines.length; j++) {
+      if (i === j) continue;
+      const b = allLines[j];
+      if (skipPriceLine(b)) continue;
+      const bNorm = normOcrNum(b.text).trim();
+      const bm = bNorm.match(/^[.,]?\s*(\d{3})(?:\s*(?:d|đ|dong|đồng))?(?:\s*\/\s*([a-zà-ỹ]{1,6}))?/i);
+      if (!bm) continue;
+      // Kiểm tra vị trí ngang & dọc nếu có bounding box
+      if (boxValid(a) && boxValid(b)) {
+        const gapX = b.left - (a.left + a.width);
+        const maxGap = Math.max(a.height * 2.2, a.width * 1.6, 80);
+        const sameRow = b.top <= a.top + a.height * 1.25 && (b.top + b.height) >= a.top - a.height * 0.3;
+        if (gapX < -a.width * 0.35 || gapX > maxGap || !sameRow) continue;
+      } else if (Math.abs(i - j) > 2) {
+        continue;
+      }
+      const val = parseInt(aDigits + bm[1], 10) || 0;
+      const box = mergeBox(a, b);
+      const hasSlash = /\//.test(bNorm);
+      const hasDong = /[đd]/i.test(bNorm);
+      const hasSep = /[.,]/.test(bNorm) || hasSlash || hasDong;
+      const score = scorePrice(val, { merged: true, hasSep, hasUnit: hasSlash, hasSlash, hasDong, nearAnchor: isNearLabel(box), h: box.height });
+      if (score > 0) {
+        priceCandidates.push({ val, score, box, merged: true, lines: [i, j], unitRaw: bm[2] || '' });
+        usedMergedLines.add(i); usedMergedLines.add(j);
+      }
     }
   }
-  if (bestPrice) out.price = String(bestPrice);
-  else {
+
+  // 7b. Quét đơn dòng (kể cả kiểu "33 .500đ/Lốc", "4.700đ/Gói", "189.000đ")
+  for (let i = 0; i < allLines.length; i++) {
+    const l = allLines[i];
+    if (skipPriceLine(l)) continue;
+    const norm = normOcrNum(l.text)
+      .replace(/(\d{1,3})\s*([.,])\s*(\d{3})/g, '$1.$3')
+      .replace(/\b(\d{1,3})\s+(\d{3})\s*(?=(?:d|đ|\/))/gi, '$1.$2');
+    // Xóa các chuỗi ngày dạng dd/mm/yyyy còn sót
+    const cleaned = norm.replace(/\d{1,2}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*20\d{2}/g, ' ');
+    const re = /(\d{1,3}(?:\.\d{3})+|\d{4,7})\s*(d|đ)?(?:\s*\/\s*([a-zà-ỹ]{1,6}))?/gi;
+    let pm;
+    while ((pm = re.exec(cleaned)) !== null) {
+      const val = parseInt(pm[1].replace(/\./g, ''), 10) || 0;
+      const hasSep = /\./.test(pm[1]);
+      const hasDong = !!pm[2];
+      const hasSlash = !!pm[3];
+      const score = scorePrice(val, { merged: false, hasSep, hasUnit: hasSlash || hasDong, hasSlash, hasDong, nearAnchor: isNearLabel(l), h: l.height });
+      if (score > 0) {
+        priceCandidates.push({ val, score, box: l, merged: false, lines: [i], unitRaw: pm[3] || '' });
+      }
+    }
+  }
+
+  priceCandidates.sort((a, b) => b.score - a.score);
+  const bestPriceObj = priceCandidates[0] || null;
+  if (bestPriceObj) {
+    out.price = String(bestPriceObj.val);
+    if (bestPriceObj.unitRaw) {
+      const u2 = parseOcrUnit('0/' + bestPriceObj.unitRaw);
+      if (u2) out.unit = u2;
+    }
+  } else {
     const it = out.code && PROMO.items[out.code];
     if (it && it.p) out.price = String(it.p);
   }
-  // Giá gốc nếu có ứng viên giá lớn hơn giá bán (không phải giá thùng)
-  const higher = priceCandidates.filter(c => c.val > num(out.price) && c.val !== num(out.cprice)).sort((a, b) => b.val - a.val);
+
+  // Giá gốc nếu có ứng viên giá lớn hơn giá bán (không phải giá thùng, không phải năm)
+  const higher = priceCandidates.filter(c => c.val > num(out.price) && c.val !== cpriceNum && c.score >= 80);
   if (higher.length && out.type === 'km') out.oprice = String(higher[0].val);
 
   // Tự ước tính SL/thùng nếu có cả giá lẻ + giá thùng + tiết kiệm
@@ -3452,30 +3575,61 @@ function parseOcrResult(r) {
   }
 
   // 8. Nội dung khuyến mãi (nếu là tem KM)
-  if (out.type === 'km') {
-    for (const l of allLines) {
-      const lt = (l.text || '').trim(), lf = fold(lt);
-      if (/^khuyen\s*mai/.test(lf)) continue;
-      if (/mua\s+\d|tang\s+\d|giam\s+\d|chi\s+\d|combo|toi\s+da/.test(lf) && !/thung/.test(lf)) {
-        out.km = lt.toUpperCase(); break;
+  if (out.type === 'km' && kmLine) out.km = kmLine.text.toUpperCase();
+
+  // 9. Tên sản phẩm: ưu tiên vùng BÊN TRONG tem (tránh dính chữ bao bì sữa/mì phía sau!)
+  if (!out.name) {
+    const priceBox = bestPriceObj && boxValid(bestPriceObj.box) ? bestPriceObj.box : null;
+    const isNoiseLine = (l, idx) => {
+      if (usedMergedLines.has(idx)) return true;
+      const lt = l.text, lf = fold(lt);
+      if (lt.length < 4) return true;
+      if (/khuyen\s*mai|mua\s+thung|tiet\s*kiem|ap\s*dung|xuat\s*xu|\bplu\b|thung\)|\/thung|\bK\d+\s*M\d+/i.test(lf)) return true;
+      if (/^\d[\d.,\sđd/]*$/i.test(lt)) return true;
+      if (/^[\d.,\s]+(?:d|đ)?\s*\/\s*[a-z]{1,6}$/i.test(lf)) return true;
+      if (/^\d{1,3}$/.test(normOcrNum(lt).trim())) return true;
+      if (out.km && lt.toUpperCase() === out.km) return true;
+      if (hasDateNoise(lt)) return true;
+      return !/[a-zà-ỹ]{3,}/i.test(lf);
+    };
+    const inHorizRegion = (l, ref) => {
+      if (!boxValid(l) || !boxValid(ref)) return true;
+      const cx = l.left + l.width / 2;
+      const padX = Math.max(ref.width * 0.9, 120);
+      return cx >= ref.left - padX && cx <= ref.left + ref.width + padX;
+    };
+    const refBox = priceBox || (badgeLine && boxValid(badgeLine) ? badgeLine : null);
+    let nameParts = [];
+    if (refBox) {
+      // A: Dưới giá bán (chuẩn Tem thường & Tem KM)
+      const topLimit = priceBox ? (priceBox.top + priceBox.height * 0.35) : refBox.top;
+      const footAnchor = [locLine, dateLine].filter(boxValid).sort((a, b) => (b.top + b.height) - (a.top + a.height))[0];
+      const botLimit = footAnchor ? (footAnchor.top + footAnchor.height + 16) : (refBox.top + refBox.height * 3.8);
+      const below = [];
+      allLines.forEach((l, i) => {
+        if (isNoiseLine(l, i)) return;
+        if (boxValid(l) && l.top >= topLimit && l.top <= botLimit && inHorizRegion(l, refBox)) below.push(l);
+      });
+      below.sort((a, b) => a.top - b.top);
+      if (below.length) nameParts = below.slice(0, 2).map(l => l.text);
+
+      // B: Giữa nhãn KHUYẾN MẠI và giá (chuẩn bảng in A4)
+      if (!nameParts.length && priceBox && badgeLine && boxValid(badgeLine)) {
+        const mid = [];
+        allLines.forEach((l, i) => {
+          if (isNoiseLine(l, i)) return;
+          if (boxValid(l) && l.top >= badgeLine.top + badgeLine.height * 0.5 && l.top < priceBox.top && inHorizRegion(l, priceBox)) mid.push(l);
+        });
+        mid.sort((a, b) => a.top - b.top);
+        if (mid.length) nameParts = mid.slice(0, 2).map(l => l.text);
       }
     }
-  }
-
-  // 9. Tên sản phẩm (nếu chưa match mã QR trong CAT)
-  if (!out.name) {
-    const nameParts = [];
-    for (const l of allLines) {
-      const lt = (l.text || '').trim(), lf = fold(lt);
-      if (lt.length < 4) continue;
-      if (/khuyen\s*mai|mua\s+thung|tiet\s*kiem|ap\s*dung|xuat\s*xu|\bplu\b|thung\)|\/thung|\bK\d+\s*M\d+/i.test(lf)) continue;
-      if (/^\d[\d.,\sđd/]*$/i.test(lt)) continue;
-      if (/^[\d.,\s]+(?:d|đ)?\s*\/\s*[a-z]{1,6}$/i.test(lf)) continue;
-      if (out.km && lt.toUpperCase() === out.km) continue;
-      if (/\d{1,2}\/\d{1,2}\/20\d{2}/.test(lt)) continue;
-      if (/[a-zà-ỹ]{3,}/i.test(lf)) nameParts.push(lt);
+    // Fallback cuối nếu ảnh không có bounding box rõ
+    if (!nameParts.length) {
+      allLines.forEach((l, i) => { if (!isNoiseLine(l, i)) nameParts.push(l.text); });
+      nameParts = nameParts.slice(0, 2);
     }
-    if (nameParts.length) out.name = nameParts.slice(0, 2).join(' ').toUpperCase();
+    if (nameParts.length) out.name = nameParts.join(' ').toUpperCase();
   }
   return out;
 }
