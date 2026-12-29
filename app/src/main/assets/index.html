@@ -151,9 +151,22 @@ label.ck input{width:22px;height:22px;min-height:0;accent-color:var(--g)}
 .pv{background:#dde2e0;border-radius:14px;padding:16px 10px;display:flex;justify-content:center;overflow:auto}
 .pv canvas{background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.2);max-width:100%;height:auto}
 /* OCR */
+.btn.blue{background:var(--blue);color:#fff}
 .ocrimgbox{background:#121b16;border-radius:14px;padding:10px;min-height:150px;display:flex;align-items:center;justify-content:center;color:#cfe3d7;font-size:13px;text-align:center;overflow:hidden}
 .ocrimgbox img{max-width:100%;max-height:260px;border-radius:8px;display:block}
 .ocrraw{background:#f5f7f6;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;max-height:150px;overflow:auto;font-family:monospace}
+.ocrmode{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e8eeea;padding:4px;border-radius:12px}
+.ocrmode button{border:0;background:transparent;border-radius:9px;padding:9px 8px;font-size:13px;font-weight:600;color:#4a535e}
+.ocrmode button.on{background:#fff;color:var(--g2);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+.ocrchips{display:flex;flex-wrap:wrap;gap:6px}
+.ocrchips button{border:1px solid #d3d9df;background:#fff;border-radius:8px;padding:5px 9px;font-size:12.5px;color:var(--tx);text-align:left}
+.ocrchips button.on{border-color:var(--g);background:var(--gl);color:var(--g2);font-weight:600}
+.ocrmatch{display:flex;flex-direction:column;gap:6px}
+.ocrmatch button{border:1px solid var(--gl2);background:var(--gl);border-radius:10px;padding:8px 10px;text-align:left;font-size:13px;color:var(--g3);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scanact{background:#fff;border:1.5px solid var(--g);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:8px;box-shadow:0 1px 4px rgba(10,128,72,.12)}
+.scanact.on{display:flex}
+.scanact .stitle{font-size:13.5px;font-weight:700;color:var(--tx)}
+.scanact .sbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 /* hàng đợi */
 .qi{display:flex;gap:10px;padding:12px;border-bottom:1px solid #f0f2f4;align-items:flex-start}
 .qi:last-child{border-bottom:0}
@@ -234,41 +247,60 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
     <section class="card">
       <h2><i class="ic" data-i="file"></i>Dữ liệu giá &amp; khuyến mãi</h2>
       <p class="hint" id="pinfo" style="font-size:13px"></p>
-      <button class="btn pri big" id="ploadbtn" style="font-size:15.5px"><i class="ic" data-i="file"></i>Nạp file thông tin tem giá (.xlsx)</button>
-      <button class="btn gray" id="preset"><i class="ic" data-i="refresh"></i>Dùng lại dữ liệu gốc</button>
-      <input type="file" id="pfile" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+      <button class="btn pri big" id="ploadbtn" style="font-size:15.5px"><i class="ic" data-i="file"></i>Nạp file khuyến mãi tháng (.xlsx / .csv)</button>
+      <button class="btn gray" id="preset"><i class="ic" data-i="refresh"></i>Dùng lại dữ liệu khuyến mãi gốc</button>
+      <input type="file" id="pfile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
       <div class="msg" id="pmsg2"></div>
-      <p class="hint">File cần có cột: Mã sản phẩm, Tên sản phẩm, Giá cũ, Giá mới, Ngày thay đổi giá, Nội dung thông điệp. Nạp thêm file trong cùng tháng sẽ cộng dồn vào dữ liệu đang có.</p>
+      <p class="hint">File khuyến mãi tháng tự cộng dồn theo tháng. Chấp nhận nhiều kiểu tên cột (Mã SP / SKU / Barcode, Tên SP, Giá bán / Giá mới, Giá cũ, Đơn vị, Giá thùng, Nội dung KM).</p>
+    </section>
+
+    <section class="card">
+      <h2><i class="ic" data-i="box"></i>Bảng giá tổng &amp; Bộ nhớ SP</h2>
+      <p class="hint" id="minfo" style="font-size:13px"></p>
+      <button class="btn soft big" id="mloadbtn" style="font-size:15px"><i class="ic" data-i="file"></i>Nạp bảng giá tổng / danh mục (.xlsx, .csv)</button>
+      <input type="file" id="mfile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+      <div class="msg" id="mmsg"></div>
+      <p class="hint">Dùng khi mất tem mẫu: bảng giá tổng lưu cố định trên máy (không bị xóa khi đổi file khuyến mãi tháng). Mọi sản phẩm anh đã in hoặc lưu cũng được app tự nhớ giá và mã vạch cho lần sau.</p>
     </section>
   </div>
 </section>
 
 <!-- ========== COPY TEM BẰNG OCR ========== -->
 <section class="view" id="v-ocr">
-  <div class="bar"><button class="ib" data-back aria-label="Quay lại"><i class="ic" data-i="back"></i></button><h1>Copy tem bằng OCR</h1></div>
+  <div class="bar"><button class="ib" data-back aria-label="Quay lại"><i class="ic" data-i="back"></i></button><h1>Copy tem &amp; Quét bao bì</h1></div>
   <div class="wrap">
     <section class="card">
-      <div class="ocrimgbox" id="ocrimgbox">Chưa có ảnh.<br>Bấm “Chụp ảnh tem” hoặc “Chọn ảnh” bên dưới.</div>
+      <div class="ocrmode" id="ocrmode">
+        <button type="button" class="on" data-om="label">Chụp tem giá mẫu</button>
+        <button type="button" data-om="pkg">Chụp bao bì SP (mất tem)</button>
+      </div>
+      <div class="ocrimgbox" id="ocrimgbox">Chưa có ảnh.<br>Bấm “Chụp ảnh” hoặc “Chọn ảnh” bên dưới.</div>
       <div class="btns">
-        <button class="btn pri" id="ocrcam"><i class="ic" data-i="cam"></i>Chụp ảnh tem</button>
+        <button class="btn pri" id="ocrcam"><i class="ic" data-i="cam"></i>Chụp ảnh</button>
         <button class="btn out" id="ocrgal"><i class="ic" data-i="file"></i>Chọn ảnh</button>
       </div>
       <input type="file" id="ocrfile" accept="image/*" capture="environment" hidden>
       <div class="msg" id="ocrmsg"></div>
-      <p class="hint">Mẹo: chụp thẳng tem, đủ sáng và gọn khung hình. App dùng Google ML Kit offline để đọc chữ + mã QR trên tem, nếu trùng mã SP trong danh sách sẽ tự lấy đúng tên tiếng Việt có dấu.</p>
+      <p class="hint" id="ocrhint">Mẹo: chụp thẳng tem, đủ sáng và gọn khung hình. App dùng Google ML Kit offline để đọc chữ + mã QR trên tem, nếu trùng mã SP trong danh sách sẽ tự lấy đúng tên tiếng Việt có dấu.</p>
     </section>
 
     <section class="card" id="ocrrescard">
       <h2><i class="ic" data-i="edit"></i>Thông tin tách được (chỉnh sửa được)</h2>
+      <div id="ocrpkgbox" style="display:none;flex-direction:column;gap:8px">
+        <div class="lbl" style="margin:0">Chạm dòng chữ đọc từ bao bì để ghép vào tên SP:</div>
+        <div class="ocrchips" id="ocrchips"></div>
+        <div class="ocrmatch" id="ocrmatch"></div>
+      </div>
+      <button class="btn blue big" id="ocrlookup" type="button" style="font-size:15px"><i class="ic" data-i="globe"></i>Tra giá SP này trên Bách Hóa Xanh</button>
       <div class="ft">
         <div class="fr"><span>Loại tem</span><select id="o-type"><option value="thuong">Tem thường (75 × 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="a4">In A4 (297 × 210 mm)</option></select></div>
-        <div class="fr"><span>Tên sản phẩm</span><textarea id="o-name" placeholder="Tên sản phẩm đọc từ tem"></textarea></div>
+        <div class="fr"><span>Tên sản phẩm</span><textarea id="o-name" placeholder="Tên sản phẩm đọc từ tem hoặc bao bì"></textarea></div>
         <div class="fr"><span>Giá bán (đồng)</span><input id="o-price" inputmode="numeric" placeholder="tự tách từ tem"></div>
-        <div class="fr"><span>Đơn vị</span><input id="o-unit" value="Gói" placeholder="Gói, Lốc, Chai…"></div>
+        <div class="fr"><span>Đơn vị</span><input id="o-unit" value="Gói" placeholder="Gói, Lốc, Chai, Túi…"></div>
         <div class="fr"><span>Giá gốc (nếu có)</span><input id="o-oprice" inputmode="numeric" placeholder="để trống nếu không có"></div>
         <div class="fr hl"><span>Giá thùng (đồng)</span><input id="o-cprice" inputmode="numeric" placeholder="để trống nếu không có"></div>
         <div class="fr hl"><span>SL / thùng</span><input id="o-cqty" inputmode="numeric" placeholder="tự tính nếu có tiết kiệm"></div>
-        <div class="fr"><span>Nội dung KM</span><input id="o-km" placeholder="vd MUA 2 TẶNG 1"></div>
+        <div class="fr"><span>Nội dung KM</span><textarea id="o-km" placeholder="vd MUA 2 TẶNG 1" style="min-height:48px"></textarea></div>
         <div class="fr"><span>Mã SP / QR</span><input id="o-code" inputmode="numeric" placeholder="tự quét QR nếu có"></div>
         <div class="fr"><span>Vị trí kệ</span><input id="o-loc" placeholder="K37 M1 VT2 TB1"></div>
         <div class="fr"><span>Áp dụng từ ngày</span><input id="o-d1" type="date"></div>
@@ -298,6 +330,15 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
     </div>
     <div class="chips" id="chips"></div>
     <div class="msg" id="smsg"></div>
+    <div class="scanact" id="scanact">
+      <div class="stitle" id="sa-title">Chưa có giá cho mã vạch này</div>
+      <button class="btn blue" id="sa-lookup" type="button"><i class="ic" data-i="globe"></i>Tra giá Bách Hóa Xanh</button>
+      <div class="sbtns">
+        <button class="btn soft" id="sa-pkg" type="button"><i class="ic" data-i="cam"></i>Chụp bao bì</button>
+        <button class="btn out" id="sa-manual" type="button"><i class="ic" data-i="edit"></i>Tự nhập giá</button>
+      </div>
+      <button class="btn gray sm" id="sa-close" type="button" style="align-self:flex-end">Đóng gợi ý</button>
+    </div>
     <div class="total" id="total"></div>
   </div>
   <div class="plist" id="plist"></div>
@@ -314,7 +355,7 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
     <div class="quick">
       <h2><i class="ic" data-i="gear"></i>Tính năng nhanh</h2>
       <div class="qgrid">
-        <button class="qb" data-go="ocr"><i><span class="ic" data-i="cam"></span></i>OCR tem thật</button>
+        <button class="qb" data-go="ocr"><i><span class="ic" data-i="cam"></span></i>OCR / Bao bì</button>
         <button class="qb" data-go="queue"><i><span class="ic" data-i="list"></span></i>Hàng đợi in</button>
         <button class="qb" data-go="hist"><i><span class="ic" data-i="clock"></span></i>Lịch sử in</button>
       </div>
@@ -345,7 +386,10 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
     </section>
 
     <section class="card">
-      <h2><i class="ic" data-i="list"></i>Thông tin tem</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <h2><i class="ic" data-i="list"></i>Thông tin tem</h2>
+        <button class="btn blue sm" id="d-lookup" type="button" style="min-height:34px;padding:4px 10px"><i class="ic" data-i="globe" style="width:15px;height:15px"></i>Tra giá BHX</button>
+      </div>
       <div class="ft">
         <div class="fr"><span>Loại tem</span><select id="ttype"><option value="thuong">Tem thường (75 × 40 mm)</option><option value="km">Tem khuyến mãi</option><option value="a4">In A4 (297 × 210 mm)</option></select></div>
         <div class="fr"><span id="lname">Tên sản phẩm</span><textarea id="name" placeholder="MÌ MILIKET GIẤY SA TẾ 75GR"></textarea></div>
@@ -2860,13 +2904,62 @@ function qrDraw(x, text, px, py, size) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(px + off + c * cell, py + off + r * cell, cell, cell);
   return true;
 }
+// Làm dày nét riêng cho số giá to để giống tem gốc (không làm nhòe mã QR/chữ nhỏ)
+function drawHeavyText(x, text, px, py, lw) {
+  if (lw > 0) {
+    x.save();
+    x.strokeStyle = '#000';
+    x.lineWidth = lw;
+    x.lineJoin = 'round';
+    x.miterLimit = 2;
+    x.strokeText(text, px, py);
+    x.restore();
+  }
+  x.fillText(text, px, py);
+}
+function priceParts(price, unit, noUnit) {
+  const p = money(price), idx = p.indexOf('.');
+  return {
+    big: idx >= 0 ? p.slice(0, idx) : p,
+    mid: idx >= 0 ? p.slice(idx) : '',
+    tail: 'đ' + (noUnit ? '' : '/' + unit)
+  };
+}
+function measurePriceGroup(x, parts, bs, ss, us, gap1, gap2) {
+  font(x, bs, 700); const wb = x.measureText(parts.big).width;
+  font(x, ss, 700); const wm = parts.mid ? x.measureText(parts.mid).width : 0;
+  font(x, us, 600); const wt = x.measureText(parts.tail).width;
+  const total = wb + (wm ? gap1 + wm : 0) + gap2 + wt;
+  return { wb, wm, wt, total };
+}
+function drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m) {
+  const lw = Math.max(2, +(bs * 0.026).toFixed(1));
+  let cx = x0;
+  font(x, bs, 700); drawHeavyText(x, parts.big, cx, base, lw);
+  cx += m.wb;
+  if (parts.mid) {
+    cx += gap1;
+    font(x, ss, 700); drawHeavyText(x, parts.mid, cx, base, Math.max(0.6, +(ss * 0.015).toFixed(1)));
+    cx += m.wm;
+  }
+  cx += gap2;
+  font(x, us, 600); x.fillText(parts.tail, cx, base);
+}
+// Giá tách 3 phần kiểu tem gốc: "189" (rất to & đậm) + ".000" (vừa đậm) + "đ/Túi" (nhỏ gọn)
 function priceSplit(x, W, base, price, unit, bigSize, smallSize, noUnit) {
-  const p = money(price), big = p.split('.')[0], small = p.slice(big.length) + 'đ' + (noUnit ? '' : '/' + unit);
-  let bs = bigSize, ss = smallSize, wb, wsm;
-  for (;;) { font(x, bs, 700); wb = x.measureText(big).width; font(x, ss, 400); wsm = x.measureText(small).width; if (wb + wsm + 6 <= W - 30 || bs < 20) break; bs -= 4; ss = Math.round(ss * 0.96); }
-  const x0 = (W - wb - wsm - 6) / 2;
-  font(x, bs, 700); x.fillText(big, x0, base);
-  font(x, ss, 400); x.fillText(small, x0 + wb + 6, base);
+  const parts = priceParts(price, unit, noUnit);
+  let bs = bigSize, ss = Math.max(smallSize, Math.round(bs * 0.36)), us = Math.max(22, Math.round(ss * 0.72));
+  const gap1 = 4, gap2 = 3;
+  let m;
+  for (;;) {
+    m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
+    if (m.total <= W - 28 || bs <= 28) break;
+    bs -= 4;
+    ss = Math.max(24, Math.round(bs * 0.36));
+    us = Math.max(20, Math.round(ss * 0.72));
+  }
+  const x0 = (W - m.total) / 2;
+  drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m);
 }
 function caseLine(f) {
   if (f.showcprice === false) return '';
@@ -2908,13 +3001,13 @@ function autoK(quiet) {
 function star(x, W, H) { font(x, 22, 400); x.fillText('★', W - 34, H - 14); }
 function nowStr() { const d = new Date(); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
-// Tem thường 75×40 mm (khớp mẫu Mì Miliket)
+// Tem thường 75×40 mm (chuẩn build 11 + số giá đậm)
 function drawThuong(f, W) {
   const H = 40 * DPM, [c, x] = cv(W, H), price = num(f.price), unit = (f.unit || '').trim() || 'Gói';
   const save = caseSave(f), sub = subLine(f), hasCase = !!sub;
-  const L = save ? { pb: 168, big: 92, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
-    : hasCase ? { pb: 178, big: 104, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
-    : { pb: 196, big: 128, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
+  const L = save ? { pb: 168, big: 96, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
+    : hasCase ? { pb: 178, big: 108, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
+    : { pb: 196, big: 132, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
   if (price) priceSplit(x, W, L.pb, price, unit, L.big, L.sm);
   if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 24, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, L.sv); }
   if (hasCase) { fit(x, sub, save ? 24 : 26, W - 40, 400, FONT, 'italic'); center(x, sub, W, L.cs); }
@@ -2922,7 +3015,7 @@ function drawThuong(f, W) {
   if (qrOn) qrDraw(x, f.code.trim(), 22, L.qy, L.qs);
   const nm = wrapFit(x, (f.name || '').toUpperCase(), L.ns, nw, 2, 400), lh = nm.size + 4;
   font(x, nm.size, 400); nm.lines.forEach((l, i) => x.fillText(l, nx, L.ny + i * lh));
-  if ((f.loc || '').trim()) { font(x, 19, 400, '"Times New Roman", "Liberation Serif", serif'); x.fillText(f.loc.trim(), nx, Math.min(H - 18, L.ny + (nm.lines.length - 1) * lh + 25)); }
+  if ((f.loc || '').trim()) { font(x, 19, 400, '"Times New Roman", "Liberation Serif", serif'); x.fillText(f.loc.trim(), nx, Math.min(H - 20, L.ny + (nm.lines.length - 1) * lh + 25)); }
   if (f.star) star(x, W, H);
   return c;
 }
@@ -2945,62 +3038,88 @@ function bottomBlock(x, f, W, H, qy, qs, nsize) {
   nm.lines.forEach(l => { x.fillText(l, nx, y); y += nm.size + 3; });
   return { nx, nw, y };
 }
+// Giá gốc gạch ngang nằm SÁT bên trái giá mới to & đậm, cả cụm căn giữa cân đối (giống tem gốc BHX)
 function priceRight(x, W, base, price, unit, bigSize, smallSize, old, oldSize) {
-  font(x, oldSize, 400); const ot = money(old), ow = x.measureText(ot).width;
-  const ox = 22, oy = base - 8; x.fillText(ot, ox, oy); x.fillRect(ox - 4, oy - oldSize * 0.33, ow + 8, Math.max(2, oldSize * 0.07));
-  const p = money(price), big = p.split('.')[0], small = p.slice(big.length) + 'đ/' + unit, avail = W - 14 - (ox + ow + 26);
-  let bs = bigSize, ss = smallSize, wb, ws;
-  for (;;) { font(x, bs, 700); wb = x.measureText(big).width; font(x, ss, 400); ws = x.measureText(small).width; if (wb + ws + 4 <= avail || bs < 40) break; bs -= 4; ss = Math.max(22, ss - 1); }
-  const x0 = W - 14 - wb - ws - 4;
-  font(x, bs, 700); x.fillText(big, x0, base); font(x, ss, 400); x.fillText(small, x0 + wb + 4, base);
+  const ot = money(old), parts = priceParts(price, unit, false);
+  const gapOld = 10, gap1 = 4, gap2 = 3, maxTotal = W - 28;
+  let bs = bigSize, os = oldSize, ss = Math.max(smallSize, Math.round(bs * 0.36)), us = Math.max(22, Math.round(ss * 0.72));
+  let ow, m, total;
+  for (;;) {
+    font(x, os, 400); ow = x.measureText(ot).width;
+    m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
+    total = ow + gapOld + m.total;
+    if (total <= maxTotal || bs <= 46) break;
+    bs -= 4;
+    ss = Math.max(24, Math.round(bs * 0.36));
+    us = Math.max(20, Math.round(ss * 0.72));
+    os = Math.max(26, Math.round(oldSize * Math.min(1, bs / Math.max(1, bigSize) + 0.14)));
+  }
+  const x0 = Math.max(14, (W - total) / 2);
+  const oy = base - Math.round(bs * 0.12);
+  font(x, os, 400);
+  drawHeavyText(x, ot, x0, oy, 0.8);
+  x.fillRect(x0 - 3, oy - Math.round(os * 0.32), ow + 6, 3);
+  drawPriceGroup(x, x0 + ow + gapOld, base, parts, bs, ss, us, gap1, gap2, m);
 }
-// Tem khuyến mãi giảm giá
+// Tem khuyến mãi giảm giá (chuẩn build 11 + số giá đậm + tùy chọn giá thùng)
 function drawGiam(f, W, H) {
   const [c, x] = cv(W, H), price = num(f.price), old = num(f.oprice), unit = (f.unit || '').trim() || 'Gói', s = H / 320;
   const cs = caseLine(f), save = caseSave(f);
-  badge(x, 26, 20 * s, 290, 48 * s, 32 * Math.min(1, s * 1.05));
-  const top = 20 * s + 48 * s;
+  badge(x, 26, 22 * s, 300, 50 * s, 34 * Math.min(1, s * 1.05));
+  const top = 22 * s + 50 * s;
   let leftW = 0;
   if (old) {
-    font(x, 38, 400); const t = money(old); leftW = x.measureText(t).width;
-    const by = top + 58 * s; x.fillText(t, 26, by); x.fillRect(22, by - 13, leftW + 8, 3);
-    if (price && old > price) { font(x, 20, 400, FONT, 'italic'); const sv = '(Tiết kiệm: ' + money(old - price) + 'đ)'; leftW = Math.max(leftW, x.measureText(sv).width); x.fillText(sv, 26, by + 34 * s); }
+    font(x, 40, 400); const t = money(old); leftW = x.measureText(t).width;
+    const by = top + 64 * s;
+    drawHeavyText(x, t, 26, by, 0.8);
+    x.fillRect(22, by - 14, leftW + 8, 3);
+    if (price && old > price) { font(x, 21, 400, FONT, 'italic'); const sv = '(Tiết kiệm: ' + money(old - price) + 'đ)'; leftW = Math.max(leftW, x.measureText(sv).width); x.fillText(sv, 26, by + 40 * s); }
   }
-  const base = top + (cs ? 96 : 110) * s;
+  const base = top + (cs ? 98 : 114) * s;
   if (price) {
-    const p = money(price), big = p.split('.')[0], small = p.slice(big.length) + 'đ/' + unit;
-    let bs = 114 * Math.min(1, s), ss = 38, wb, ws; const avail = W - 20 - (leftW ? leftW + 46 : 20);
-    for (;;) { font(x, bs, 700); wb = x.measureText(big).width; font(x, ss, 400); ws = x.measureText(small).width; if (wb + ws + 4 <= avail || bs < 40) break; bs -= 4; ss = Math.max(24, ss - 1); }
-    const x0 = W - 18 - wb - ws - 4;
-    font(x, bs, 700); x.fillText(big, x0, base); font(x, ss, 400); x.fillText(small, x0 + wb + 4, base);
+    const parts = priceParts(price, unit, false);
+    const gap1 = 4, gap2 = 3, avail = W - 20 - (leftW ? leftW + 34 : 20);
+    let bs = Math.round(126 * Math.min(1, s)), ss = Math.round(bs * 0.36), us = Math.max(22, Math.round(ss * 0.72)), m;
+    for (;;) {
+      m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
+      if (m.total <= avail || bs <= 44) break;
+      bs -= 4;
+      ss = Math.max(24, Math.round(bs * 0.36));
+      us = Math.max(20, Math.round(ss * 0.72));
+    }
+    const x0 = W - 18 - m.total;
+    drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m);
   }
   if (cs) {
     let sy = base + (save ? 22 : 28);
-    if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 19, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 22; }
-    fit(x, cs, 22, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
+    if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 23; }
+    fit(x, cs, 23, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
   }
-  const qs = H >= 400 ? 84 : 72, qy = H - qs - 14;
-  const b = bottomBlock(x, f, W, H, qy, qs, 24);
-  const ft = footer(f, true); if (ft) { fit(x, ft, 15, b.nw, 400); x.fillText(ft, b.nx, Math.min(H - 12, Math.max(b.y - 2, qy + qs - 2))); }
+  const qs = H >= 400 ? 84 : 72, qy = H - qs - 12;
+  const b = bottomBlock(x, f, W, H, qy, qs, 25);
+  const ft = footer(f, false); if (ft) { fit(x, ft, 15, b.nw, 400); x.fillText(ft, b.nx, H - 12); }
   if (f.star) star(x, W, H);
   return c;
 }
-// Tem khuyến mãi + thông điệp (khớp đúng mẫu Sữa Cô Gái Hà Lan)
+// Tem khuyến mãi + thông điệp (khôi phục tỷ lệ chuẩn build 11 & số giá đậm giống tem gốc Ariel)
 function drawMsg(f, W, H) {
-  const [c, x] = cv(W, H), price = num(f.price), unit = (f.unit || '').trim() || 'Lốc', s = H / 400;
+  const [c, x] = cv(W, H), price = num(f.price), unit = (f.unit || '').trim() || 'Túi', s = H / 400;
   const cs = caseLine(f), save = caseSave(f);
-  badge(x, 48, 22 * s, 300, 52 * s, 34 * Math.min(1, s * 1.1));
-  let y = 22 * s + 52 * s;
+  badge(x, 40, 18 * s, 320, 54 * s, 36 * Math.min(1, s * 1.1));
+  let y = 18 * s + 54 * s;
   if ((f.km || '').trim()) {
     const m = wrapFit(x, f.km.toUpperCase(), 34 * Math.min(1, s * 1.1), W - 56, 2, 700);
     font(x, m.size, 700); m.lines.forEach(l => { y += m.size + 6; center(x, l, W, y); });
   }
-  const qs = H >= 400 ? 82 : 68, qy = H - qs - 18, old = num(f.oprice);
-  const extraH = cs ? (save ? 52 : 30) : 0;
-  const base = Math.min(qy - 12 - extraH, y + (cs ? 90 : 102) * s);
+  const qs = H >= 400 ? 86 : 70, qy = H - qs - (cs ? 18 : (f.xx ? 32 : 24)), old = num(f.oprice);
+  const extraH = cs ? (save ? 50 : 28) : 0;
+  const bandBot = qy - 12 - extraH;
+  const bandH = Math.max(72, bandBot - y);
+  const base = Math.round(bandBot - Math.max(6, bandH * 0.14));
   if (price) {
-    const bigMax = Math.max(54, Math.min(116 * s, base - y - 6)), smallS = 42 * Math.min(1, s * 1.08);
-    if (old && old > price) priceRight(x, W, base, price, unit, bigMax, smallS, old, 38 * Math.min(1, s * 1.08));
+    const bigMax = Math.max(58, Math.min(Math.round(138 * s), Math.floor((base - y - 8) / 0.73)));
+    const smallS = Math.round(bigMax * 0.36);
+    if (old && old > price) priceRight(x, W, base, price, unit, bigMax, smallS, old, Math.round(40 * Math.min(1, s * 1.1)));
     else priceSplit(x, W, base, price, unit, bigMax, smallS);
   }
   if (cs) {
@@ -3008,16 +3127,15 @@ function drawMsg(f, W, H) {
     if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 24; }
     fit(x, cs, H >= 400 ? 24 : 20, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
   }
-  const xxOn = f.xx, b = bottomBlock(x, f, W, H, qy, qs, (xxOn ? 23 : 25) * Math.min(1, s * 1.06));
+  const xxOn = f.xx, b = bottomBlock(x, f, W, H, qy, qs, (xxOn ? 24 : 26) * Math.min(1, s * 1.06));
   if (xxOn) {
     const t = 'Xuất xứ: ' + (f.origin || '').trim() + '   PLU: ' + (f.plu || '').trim();
-    fit(x, t, H >= 400 ? 15 : 13, b.nw, 400); x.fillText(t, b.nx, qy + qs - 18);
+    fit(x, t, H >= 400 ? 17 : 14, b.nw, 400); x.fillText(t, b.nx, Math.min(b.y - 2, H - (H >= 400 ? 28 : 22)));
   }
-  // Dòng vị trí + Áp dụng thẳng hàng bên phải QR (giống tem mẫu CGHL)
   const ft = footer(f, true);
   if (ft) {
-    fit(x, ft, H >= 400 ? 16 : 14, b.nw, 400);
-    x.fillText(ft, b.nx, qy + qs - 2);
+    fit(x, ft, H >= 400 ? 16 : 14, cs ? b.nw : (W - b.nx - 14), 400);
+    x.fillText(ft, b.nx, cs ? (qy + qs - 2) : (H - 10));
   }
   if (f.star) star(x, W, H);
   return c;
@@ -3028,18 +3146,21 @@ function drawTang(f, W, H0) {
   if (H0 !== H) { const big = drawTang(f, W, H); const [c2, x2] = cv(W, H0); const k = H0 / H, w = W * k; x2.drawImage(big, (W - w) / 2, 0, w, H0); return c2; }
   let y = 16;
   if ((f.km || '').trim()) {
-    const h = wrapFit(x, f.km.toUpperCase(), 34, W - 50, 3, 700);
+    const h = wrapFit(x, f.km.toUpperCase(), 32, W - 50, 3, 700);
     font(x, h.size, 700); h.lines.forEach(l => { y += h.size + 4; center(x, l, W, y); });
   }
-  const base = Math.min(cs ? 242 : 276, y + 106);
-  if (price) priceSplit(x, W, base, price, unit, 114, 38);
+  const qs = 86, qy = H - qs - 18, extraH = cs ? (save ? 50 : 28) : 0;
+  const bandBot = qy - 12 - extraH, base = Math.round(bandBot - Math.max(8, (bandBot - y) * 0.14));
+  if (price) {
+    const bigMax = Math.max(60, Math.min(134, Math.floor((base - y - 8) / 0.73)));
+    priceSplit(x, W, base, price, unit, bigMax, Math.round(bigMax * 0.36));
+  }
   if (cs) {
     let sy = base + (save ? 23 : 28);
     if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 24; }
     fit(x, cs, 24, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
   }
-  const qs = 82, qy = H - qs - 18;
-  const b = bottomBlock(x, f, W, H, qy, qs, 25);
+  const b = bottomBlock(x, f, W, H, qy, qs, 26);
   const ft = footer(f, true);
   if (ft) { fit(x, ft, 16, b.nw, 400); x.fillText(ft, b.nx, qy + qs - 2); }
   if (f.star) star(x, W, H);
@@ -3221,7 +3342,7 @@ async function printOne(f, msgTarget) {
   if (f.type === 'a4') {
     show(mt, 'info', 'Đang mở trình in A4 (297×210 mm, ' + copies + ' trang)…');
     const r = await printA4Pages([Object.assign({}, f, { copies })]);
-    if (r.ok) { show(mt, 'ok', 'Đã gửi ' + copies + ' trang A4 (297×210 mm) tới trình in Android / PDF.'); addHist(f, true); return true; }
+    if (r.ok) { show(mt, 'ok', 'Đã gửi ' + copies + ' trang A4 (297×210 mm) tới trình in Android / PDF.'); addHist(f, true); rememberProduct(f); return true; }
     show(mt, 'bad', 'Không in được A4: ' + r.error); return false;
   }
   const ip = printerIP();
@@ -3230,7 +3351,7 @@ async function printOne(f, msgTarget) {
   show(mt, 'info', 'Đang gửi ' + copies + ' tem tới ' + ip + '…');
   try {
     const j = await tSend(ip, bytes);
-    if (j.ok) { show(mt, 'ok', 'Đã gửi ' + copies + ' tem tới máy in ' + ip + '.'); addHist(f, true); pstat(true, ip + ' sẵn sàng'); return true; }
+    if (j.ok) { show(mt, 'ok', 'Đã gửi ' + copies + ' tem tới máy in ' + ip + '.'); addHist(f, true); rememberProduct(f); pstat(true, ip + ' sẵn sàng'); return true; }
     show(mt, 'bad', 'Không in được: ' + j.error); pstat(false, 'Lỗi khi in');
   } catch (e) { show(mt, 'bad', 'Không gửi được tới máy in.'); }
   return false;
@@ -3281,6 +3402,7 @@ function addToQueue(f, quiet) {
   });
   arr.unshift(item);
   saveQueue(arr);
+  rememberProduct(item);
   if (!quiet) show('msg', 'ok', 'Đã thêm "' + (item.name || 'tem').slice(0, 28) + '" (' + TN[item.type] + ') vào hàng đợi.');
   if (curView() === 'queue') renderQueue();
   return item;
@@ -3337,7 +3459,7 @@ async function printQueue() {
       show('qmsg', 'info', 'Đang gửi ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu) tới ' + ip + '…');
       try {
         const j = await tSend(ip, buf);
-        if (j.ok) { sent.forEach(it => addHist(it, true)); msgs.push('Đã in ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu).'); pstat(true, ip + ' sẵn sàng'); }
+        if (j.ok) { sent.forEach(it => { addHist(it, true); rememberProduct(it); }); msgs.push('Đã in ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu).'); pstat(true, ip + ' sẵn sàng'); }
         else { okAll = false; msgs.push('Lỗi in nhiệt: ' + j.error); pstat(false, 'Lỗi khi in'); }
       } catch (e) { okAll = false; msgs.push('Không gửi được tới máy in nhiệt.'); }
     }
@@ -3347,7 +3469,7 @@ async function printQueue() {
     const validA4 = a4s.filter(it => num(it.price) && (it.name || '').trim());
     if (validA4.length) {
       const r = await printA4Pages(validA4);
-      if (r.ok) { validA4.forEach(it => addHist(it, true)); msgs.push('Đã mở trình in ' + r.pages + ' trang A4 (297×210 mm).'); }
+      if (r.ok) { validA4.forEach(it => { addHist(it, true); rememberProduct(it); }); msgs.push('Đã mở trình in ' + r.pages + ' trang A4 (297×210 mm).'); }
       else { okAll = false; msgs.push('Lỗi in A4: ' + r.error); }
     }
   }
@@ -3385,16 +3507,18 @@ function parseOcrDates(text) {
   const toIso = m => m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
   return [ms[0] ? toIso(ms[0]) : '', ms[1] ? toIso(ms[1]) : ''];
 }
-function parseOcrUnit(text) {
+function parseOcrUnit(text, allowLoose) {
   const f = fold(text);
-  const map = [['loc', 'Lốc'], ['goi', 'Gói'], ['chai', 'Chai'], ['hop', 'Hộp'], ['lon', 'Lon'], ['tui', 'Túi'], ['bich', 'Bịch'], ['hu', 'Hũ'], ['ly', 'Ly'], ['to', 'Tô'], ['thung', 'Thùng']];
+  const map = [['loc', 'Lốc'], ['goi', 'Gói'], ['chai', 'Chai'], ['hop', 'Hộp'], ['lon', 'Lon'], ['tui', 'Túi'], ['bich', 'Bịch'], ['hu', 'Hũ'], ['ly', 'Ly'], ['to', 'Tô'], ['cay', 'Cây'], ['vi', 'Vỉ'], ['kg', 'Kg'], ['thung', 'Thùng']];
   for (const [k, v] of map) {
-    if (new RegExp('[\\dđd]\\s*/\\s*' + k + '\\b', 'i').test(f)) return v;
+    if (new RegExp('/\\s*' + k + '\\b', 'i').test(f)) return v;
   }
-  for (const [k, v] of map) {
-    if (k !== 'thung' && new RegExp('\\b' + k + '\\b').test(f)) return v;
+  if (allowLoose !== false) {
+    for (const [k, v] of map) {
+      if (k !== 'thung' && new RegExp('\\b' + k + '\\b').test(f)) return v;
+    }
   }
-  return 'Gói';
+  return '';
 }
 function boxValid(l) {
   return l && typeof l.top === 'number' && typeof l.left === 'number' && l.height > 0 && l.width > 0;
@@ -3457,15 +3581,22 @@ function parseOcrResult(r) {
   }
   const cpriceNum = num(out.cprice);
 
-  // 6. Đơn vị bán
-  out.unit = parseOcrUnit(raw);
+  // 6. Đơn vị bán (ưu tiên dạng "/ĐơnVị", cuối cùng mới suy ra từ tên SP)
+  const explicitUnit = parseOcrUnit(raw, false);
+  out.unit = explicitUnit || 'Gói';
 
   // 7. Thu thập ứng viên giá bán (hỗ trợ CẢ giá tách 2 dòng kiểu "33" + ".500đ/Lốc" và lọc bỏ năm 2020-2035!)
   const priceCandidates = [];
   const usedMergedLines = new Set();
+  const isPromoLine = l => {
+    const lf = fold(l.text);
+    if (/khuyen\s*mai|khi\s+du\s+hd|hoa\s*don|tang\s+\d|mua\s+\d|giam\s+\d|chi\s+[\d.,]|combo|toi\s+da/.test(lf)) return true;
+    if (!/\//.test(lf) && /\d\s*[.,]\s*\d{3}\s*d?\s+[a-z]{2,}\s+[a-z]{2,}/.test(lf)) return true;
+    return false;
+  };
   const skipPriceLine = l => {
     const lf = fold(l.text);
-    return /thung|tiet\s*kiem|plu|xuat\s*xu|%/.test(lf) || hasDateNoise(l.text);
+    return /thung|tiet\s*kiem|plu|xuat\s*xu|%/.test(lf) || isPromoLine(l) || hasDateNoise(l.text);
   };
   const scorePrice = (val, opts) => {
     if (val < 500 || val > 50000000) return -9999;
@@ -3504,7 +3635,7 @@ function parseOcrResult(r) {
       const b = allLines[j];
       if (skipPriceLine(b)) continue;
       const bNorm = normOcrNum(b.text).trim();
-      const bm = bNorm.match(/^[.,]?\s*(\d{3})(?:\s*(?:d|đ|dong|đồng))?(?:\s*\/\s*([a-zà-ỹ]{1,6}))?/i);
+      const bm = bNorm.match(/^[.,]?\s*(\d{3})(?:\s*(?:d|đ|dong|đồng))?(?:\s*\/\s*([a-zà-ỹ]{1,6}))?$/i);
       if (!bm) continue;
       // Kiểm tra vị trí ngang & dọc nếu có bounding box
       if (boxValid(a) && boxValid(b)) {
@@ -3556,16 +3687,57 @@ function parseOcrResult(r) {
   if (bestPriceObj) {
     out.price = String(bestPriceObj.val);
     if (bestPriceObj.unitRaw) {
-      const u2 = parseOcrUnit('0/' + bestPriceObj.unitRaw);
+      const u2 = parseOcrUnit('/' + bestPriceObj.unitRaw, false);
       if (u2) out.unit = u2;
     }
   } else {
-    const it = out.code && PROMO.items[out.code];
+    const it = out.code && infoOf(out.code);
     if (it && it.p) out.price = String(it.p);
   }
 
-  // Giá gốc nếu có ứng viên giá lớn hơn giá bán (không phải giá thùng, không phải năm)
-  const higher = priceCandidates.filter(c => c.val > num(out.price) && c.val !== cpriceNum && c.score >= 80);
+  // 8. Nội dung khuyến mãi (gom đủ nhiều dòng giữa nhãn KHUYẾN MẠI và giá bán, chuẩn hóa 20.000D -> 20.000Đ)
+  const usedKmLines = new Set();
+  const priceBox = bestPriceObj && boxValid(bestPriceObj.box) ? bestPriceObj.box : null;
+  if (out.type === 'km') {
+    const kmParts = [];
+    if (badgeLine && boxValid(badgeLine) && priceBox) {
+      const between = [];
+      allLines.forEach((l, i) => {
+        if (usedMergedLines.has(i)) return;
+        const lt = l.text, lf = fold(lt);
+        if (/khuyen\s*mai|thung|tiet\s*kiem/.test(lf) || hasDateNoise(lt)) return;
+        if (/^\d[\d.,\sđd/]*$/i.test(lt)) return;
+        if (boxValid(l) && l.top >= badgeLine.top + badgeLine.height * 0.5 && (l.top + l.height * 0.6) <= priceBox.top) {
+          between.push({ i, l });
+        }
+      });
+      between.sort((a, b) => a.l.top - b.l.top);
+      // Nếu là bảng A4 (không có từ khóa KM ở giữa mà là tên SP), chỉ gom khi có từ khóa KM
+      const joinedFold = fold(between.map(x => x.l.text).join(' '));
+      if (between.length && /giam|mua|tang|chi|combo|hoa\s*don|du\s+hd|toi\s+da|thit|rau|khach|uu\s*dai|\d[.,]\d{3}/.test(joinedFold)) {
+        between.slice(0, 3).forEach(x => { kmParts.push(x.l.text); usedKmLines.add(x.i); });
+      }
+    }
+    if (!kmParts.length && kmLine) {
+      const idx = allLines.indexOf(kmLine);
+      if (idx >= 0) usedKmLines.add(idx);
+      kmParts.push(kmLine.text);
+      if (idx >= 0 && allLines[idx + 1] && !usedMergedLines.has(idx + 1) && !(bestPriceObj && bestPriceObj.lines.indexOf(idx + 1) >= 0)) {
+        const nxt = allLines[idx + 1], nf = fold(nxt.text);
+        if ((!/thung|tiet\s*kiem/.test(nf) && !/^\d[\d.,\sđd/]*$/i.test(nxt.text) && !/\d{1,3}\.\d{3}/.test(nxt.text.replace(/\s+/g, ''))) || /\d\s*[.,]?\d{3}\s*[dđ]\s+[a-zà-ỹ]/i.test(nxt.text)) {
+          if (!/khuyen\s*mai|nuoc giat|sua tuoi|mi |ca phe|nuoc mam|tuong ot|dau an|banh |keo /.test(nf) && nxt.text.length >= 4 && !hasDateNoise(nxt.text)) {
+            kmParts.push(nxt.text); usedKmLines.add(idx + 1);
+          }
+        }
+      }
+    }
+    if (kmParts.length) {
+      out.km = kmParts.join(' ').replace(/\s+/g, ' ').trim().toUpperCase().replace(/(\d{1,3}(?:\.\d{3})*)D\b/g, '$1Đ');
+    }
+  }
+
+  // Giá gốc nếu có ứng viên giá lớn hơn giá bán (loại trừ giá thùng, năm, và dòng promo)
+  const higher = priceCandidates.filter(c => c.val > num(out.price) && c.val !== cpriceNum && c.score >= 80 && !c.lines.some(idx => usedKmLines.has(idx)));
   if (higher.length && out.type === 'km') out.oprice = String(higher[0].val);
 
   // Tự ước tính SL/thùng nếu có cả giá lẻ + giá thùng + tiết kiệm
@@ -3574,21 +3746,17 @@ function parseOcrResult(r) {
     if (est >= 2 && est <= 200) out.cqty = String(est);
   }
 
-  // 8. Nội dung khuyến mãi (nếu là tem KM)
-  if (out.type === 'km' && kmLine) out.km = kmLine.text.toUpperCase();
-
   // 9. Tên sản phẩm: ưu tiên vùng BÊN TRONG tem (tránh dính chữ bao bì sữa/mì phía sau!)
   if (!out.name) {
-    const priceBox = bestPriceObj && boxValid(bestPriceObj.box) ? bestPriceObj.box : null;
     const isNoiseLine = (l, idx) => {
-      if (usedMergedLines.has(idx)) return true;
+      if (usedMergedLines.has(idx) || usedKmLines.has(idx)) return true;
       const lt = l.text, lf = fold(lt);
       if (lt.length < 4) return true;
       if (/khuyen\s*mai|mua\s+thung|tiet\s*kiem|ap\s*dung|xuat\s*xu|\bplu\b|thung\)|\/thung|\bK\d+\s*M\d+/i.test(lf)) return true;
       if (/^\d[\d.,\sđd/]*$/i.test(lt)) return true;
       if (/^[\d.,\s]+(?:d|đ)?\s*\/\s*[a-z]{1,6}$/i.test(lf)) return true;
       if (/^\d{1,3}$/.test(normOcrNum(lt).trim())) return true;
-      if (out.km && lt.toUpperCase() === out.km) return true;
+      if (out.km && out.km.indexOf(lt.toUpperCase()) >= 0) return true;
       if (hasDateNoise(lt)) return true;
       return !/[a-zà-ỹ]{3,}/i.test(lf);
     };
@@ -3631,7 +3799,50 @@ function parseOcrResult(r) {
     }
     if (nameParts.length) out.name = nameParts.join(' ').toUpperCase();
   }
+
+  // Chốt đơn vị: nếu không có "/ĐơnVị" rõ trên dòng giá thì suy ra từ tên SP (vd TÚI 3.05KG -> Túi)
+  if (!(bestPriceObj && bestPriceObj.unitRaw) && !explicitUnit) {
+    out.unit = inferUnitFromName(out.name) || parseOcrUnit(raw, true) || 'Gói';
+  }
   return out;
+}
+let OCR_MODE = 'label';
+function setOcrMode(mode) {
+  OCR_MODE = mode === 'pkg' ? 'pkg' : 'label';
+  document.querySelectorAll('#ocrmode button').forEach(b => b.classList.toggle('on', b.dataset.om === OCR_MODE));
+  $('ocrpkgbox').style.display = OCR_MODE === 'pkg' ? 'flex' : 'none';
+  $('ocrhint').textContent = OCR_MODE === 'pkg'
+    ? 'Chế độ Bao bì SP (khi mất tem mẫu): chụp mặt trước sản phẩm (hoặc có mã vạch). Sau đó chạm chọn dòng chữ để ghép tên SP hoặc bấm “Tra giá SP này trên Bách Hóa Xanh”.'
+    : 'Mẹo: chụp thẳng tem, đủ sáng và gọn khung hình. App dùng Google ML Kit offline để đọc chữ + mã QR trên tem, nếu trùng mã SP trong danh sách sẽ tự lấy đúng tên tiếng Việt có dấu.';
+}
+function parsePackageOcr(r) {
+  const raw = String(r.text || '');
+  const lines = (Array.isArray(r.lines) && r.lines.length ? r.lines : raw.split('\n').map(t => ({ text: t, height: 0 })))
+    .map(l => ({ text: String(l.text || '').replace(/\s+/g, ' ').trim(), height: l.height || 0 }))
+    .filter(l => l.text.length >= 2 && /[a-zA-Zà-ỹÀ-Ỹ0-9]/.test(l.text));
+  // Loại bỏ trùng lặp & dòng số thuần quá ngắn
+  const seen = new Set(), uniq = [];
+  lines.forEach(l => {
+    const k = fold(l.text);
+    if (seen.has(k) || /^\d{1,3}$/.test(l.text)) return;
+    seen.add(k); uniq.push(l);
+  });
+  uniq.sort((a, b) => (b.height || 0) - (a.height || 0));
+  const chips = uniq.slice(0, 14).map(l => l.text.toUpperCase());
+  const code = r.barcode ? String(r.barcode).trim() : ((raw.match(/\b(\d{12,14})\b/) || [])[1] || '');
+  const hit = code ? findByCode(code) : null;
+  const topName = hit ? hit[1] : chips.slice(0, 2).join(' ');
+  const tokens = fold(topName).split(/\s+/).filter(w => w.length >= 3 && !/^\d+$/.test(w));
+  const matches = [];
+  if (hit) matches.push(hit);
+  if (tokens.length) {
+    base().forEach(p => {
+      if (matches.length >= 4 || (hit && p[0] === hit[0])) return;
+      const hitCnt = tokens.filter(w => p.f.indexOf(w) >= 0).length;
+      if (hitCnt >= Math.min(2, tokens.length)) matches.push(p);
+    });
+  }
+  return { code, chips, name: topName, unit: inferUnitFromName(topName) || parseOcrUnit(raw, true) || 'Gói', matches };
 }
 function fillOcrForm(o) {
   $('o-type').value = normType(o.type);
@@ -3675,15 +3886,29 @@ function handleOcrResponse(r) {
     else show('ocrmsg', 'info', 'Đã hủy chụp/chọn ảnh.');
     return;
   }
-  if (r.preview) $('ocrimgbox').innerHTML = '<img src="' + r.preview + '" alt="Ảnh tem">';
+  if (r.preview) $('ocrimgbox').innerHTML = '<img src="' + r.preview + '" alt="Ảnh">';
   $('ocrraw').textContent = (r.barcode ? '[QR/Barcode]: ' + r.barcode + '\n' : '') + (r.text || '(không đọc được chữ)');
+  if (OCR_MODE === 'pkg') {
+    const pkg = parsePackageOcr(r);
+    $('ocrchips').innerHTML = pkg.chips.map((t, i) => '<button type="button" data-chip="' + esc(t) + '"' + (i < 2 ? ' class="on"' : '') + '>' + esc(t) + '</button>').join('');
+    $('ocrmatch').innerHTML = pkg.matches.map(p => {
+      const it = infoOf(p[0]);
+      return '<button type="button" data-mc="' + esc(p[0]) + '"><span>' + esc(p[1]) + '</span><b>' + (it && it.p ? money(it.p) + 'đ' : 'Chưa giá') + '</b></button>';
+    }).join('');
+    $('o-name').value = pkg.name;
+    $('o-unit').value = pkg.unit;
+    if (pkg.code) $('o-code').value = pkg.code;
+    $('ocrpkgbox').style.display = 'flex';
+    show('ocrmsg', 'ok', 'Đã đọc bao bì sản phẩm. Chạm chọn dòng chữ để ghép tên SP hoặc bấm “Tra giá SP này trên Bách Hóa Xanh”.');
+    return;
+  }
   const parsed = parseOcrResult(r);
   fillOcrForm(parsed);
   show('ocrmsg', 'ok', 'Đã tách xong thông tin từ ảnh' + (r.barcode ? ' (có mã QR: ' + r.barcode + ')' : '') + '. Bạn kiểm tra và chỉnh sửa lại nếu cần.');
 }
 async function doOcrCamera() {
   if (NATIVE && typeof AndroidPrinter.ocrCamera === 'function') {
-    show('ocrmsg', 'info', 'Đang mở camera chụp tem…');
+    show('ocrmsg', 'info', OCR_MODE === 'pkg' ? 'Đang mở camera chụp bao bì…' : 'Đang mở camera chụp tem…');
     handleOcrResponse(await natCall(90000, id => AndroidPrinter.ocrCamera(id)));
   } else $('ocrfile').click();
 }
@@ -3720,15 +3945,118 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 // ---------- dữ liệu giá & khuyến mãi ----------
 const PROMO0 = {"file":"thông tin tem giá.xlsx","at":"2026-11-25","items":{"1053057000084":{"n":"NƯỚC TƯƠNG CHINSU TỎI ỚT 330ML","o":22000,"p":23500,"d":"2026-11-25","why":"Thay đổi vị trí","m":""},"1053057000097":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHẤT CA SÁNH ĐẬM CHAI 500ML","o":28000,"p":29500,"d":"2026-11-25","why":"Thay đổi vị trí","m":""},"1053058000058":{"n":"NƯỚC MẮM NAM NGƯ NHÃN VÀNG CHAI PET 650ML","o":49000,"p":59000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"1053058000379":{"n":"NƯỚC CHẤM NAM NGƯ ỚT TỎI LÝ SƠN CHAI PET 300ML","o":29000,"p":35000,"d":"2026-11-25","why":"Thay đổi giá","m":"CHỈ 60.000Đ 2 CHAI"},"8934683008300":{"n":"CÀ PHÊ SỮA WAKE UP SÀI GÒN 456G (24x19G)","o":67500,"p":59000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"8936017363307":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHỊ CA CHINSU CHAI 500ML","o":8800,"p":9300,"d":"2026-11-25","why":"","m":""},"8936017364342":{"n":"NƯỚC MẮM NAM NGƯ CHAI PET 900ML*15","o":60500,"p":66000,"d":"2026-11-25","why":"Thay đổi giá","m":""},"1053047000089":{"n":"MÌ LY OMACHI XỐT BÒ HẦM CÓ THỊT 113G/114G","o":19300,"p":19500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000259":{"n":"MÌ LY OMACHI SƯỜN HẦM NGŨ QUẢ CÓ THỊT 113G/115G/116G","o":19700,"p":20000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000338":{"n":"MÌ KHOAI TÂY OMACHI SƯỜN HẦM NGŨ QUẢ HỘP 95G/96G","o":15500,"p":16200,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000339":{"n":"MÌ KHOAI TÂY OMACHI XỐT BÒ HẦM HỘP 93G/92G","o":15200,"p":15900,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000808":{"n":"MÌ OMACHI TÔM CHUA CAY THÁI/TÔM CÀNG GÓI 80G","o":9500,"p":9700,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000809":{"n":"MÌ LY OMACHI TÔM CHUA CAY THÁI 66G","o":12700,"p":12800,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000810":{"n":"MÌ LY OMACHI TÔM CHUA CAY THÁI CÓ THỊT 111G/112G","o":19700,"p":20000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000811":{"n":"MÌ KH.TÂY OMACHI TÔM CH.CAY/TÔM CÀNG HỘP 91G/92G","o":15500,"p":16300,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047001012":{"n":"MÌ KOKOMI TÔM CHUA CAY CHANH ỚT GÓI 75G","o":4800,"p":5000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1062849000029":{"n":"Cà phê sữa Vinacafe Gold Original 40gói x 20g","o":160000,"p":140000,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017361143":{"n":"MÌ OMACHI SƯỜN HẦM NGŨ QUẢ GÓI 80G","o":9300,"p":9500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017364519":{"n":"MÌ OMACHI XỐT BÒ HẦM GÓI 80G/81G","o":9300,"p":9500,"d":"2026-11-23","why":"Thay đổi giá","m":""},"8936017365691":{"n":"MÌ TRỘN KHOAI TÂY OMACHI XỐT SPAGHETTI GÓI 91G/90G","o":10000,"p":10100,"d":"2026-11-23","why":"Thay đổi giá","m":""},"1053047000068":{"n":"Mì Omachi Special Bò Hầm Xốt Vang Gói 92G","o":10300,"p":10500,"d":"2026-11-21","why":"","m":""},"1053047000341":{"n":"MÌ OMACHI TRỘN XỐT SPAGHETTI HỘP 105G","o":17000,"p":18600,"d":"2026-11-21","why":"Thay đổi KM","m":""},"1053047000342":{"n":"MÌ OMACHI TRỘN XỐT TÔM PHÔ MAI TRỨNG MUỐI HỘP 105G","o":17000,"p":19000,"d":"2026-11-21","why":"Thay đổi KM","m":""},"1053047000343":{"n":"MÌ KOKOMI ĐẠI TÔM CHUA CAY GÓI 90GR","o":0,"p":4900,"d":"2026-11-21","why":"","m":""},"1053058000299":{"n":"NƯỚC MẮM CHINSU CÁ CƠM BIỂN ĐÔNG CHAI TT 720ML","o":67500,"p":69500,"d":"2026-11-18","why":"Thay đổi giá","m":"MUA CHAI THỨ 2 GIẢM 50%"},"8936017361914":{"n":"NƯỚC CHẤM NAM NGƯ ĐỆ NHỊ 900ML","o":26000,"p":27500,"d":"2026-11-18","why":"Thay đổi giá","m":""},"1052852000054":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ HEO GÓI 175GR/198G","o":22000,"p":23000,"d":"2026-11-17","why":"Thay đổi vị trí","m":""},"1052852000146":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ HEO GÓI 280G","o":33000,"p":35000,"d":"2026-11-17","why":"Thay đổi vị trí","m":""},"1053058000137":{"n":"NƯỚC MẮM ĐẬM ĐẶC CHIN SU HƯƠNG CÁ HỒI CHAI 500ML","o":55000,"p":58000,"d":"2026-11-16","why":"","m":""},"1053103000226":{"n":"HẠT NÊM CHINSU NGỌT TÔM THƠM THỊT GÓI 900G","o":59000,"p":71000,"d":"2026-11-16","why":"Thay đổi KM","m":""},"1053109000188":{"n":"TƯƠNG ỚT CHINSU SRIRACHA CHAI 250GR","o":22500,"p":21000,"d":"2026-11-16","why":"","m":"CHỈ 36.000Đ COMBO TƯƠNG ỚT (CHINSU SIRACHA + CHINSU) 250G"},"8936017363338":{"n":"NƯỚC TƯƠNG TAM THÁI TỬ NHẤT CA 500ML*24","o":22000,"p":20000,"d":"2026-11-16","why":"","m":"KHÁCH HÀNG MUA TỐI ĐA 5 CHAI/HĐ"},"8936017363505":{"n":"TƯƠNG ỚT CHINSU CHAI 250G","o":20500,"p":19500,"d":"2026-11-16","why":"","m":"CHỈ 36.000Đ COMBO TƯƠNG ỚT (CHINSU SIRACHA + CHINSU) 250G"},"1053055000330":{"n":"THỊT VIÊN HEO CAO BỒI ĂN LIỀN VỊ XỐT CÀ HỘP 200G","o":28000,"p":33000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053058000030":{"n":"NƯỚC MẮM NAM NGƯ PHÚ QUỐC ĐẬM ĐẶC 500ML","o":71000,"p":73000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053058000416":{"n":"NƯỚC CHẤM NAM NGƯ SIÊU TIẾT KIỆM PET 800ML","o":15000,"p":15000,"d":"2026-11-15","why":"Thay đổi giá","m":"CHỈ 24.000Đ 2 CHAI"},"1053109000068":{"n":"TƯƠNG ỚT CHINSU CHAI 500G","o":34500,"p":33000,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053158000044":{"n":"BỘT NGŨ CỐC BFAST KACHI GÓI 500G 20 GÓI * 25G","o":67000,"p":70500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1053919000066":{"n":"SỮA LÚA MẠCH B'FAST CANXI NGŨ CỐC HỘP 180ML LỐC 4","o":27000,"p":29000,"d":"2026-11-15","why":"Thay đổi giá","m":"MUA LỐC THỨ 2 GIÁ 20.000Đ/LỐC; TH48 TẶNG 1 LỐC"},"8934683008317":{"n":"NGŨ CỐC VINACAFE BỊCH 25G*20GÓI","o":59000,"p":70500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"8936017361075":{"n":"NƯỚC MẮM NAM NGƯ CHAI 500ML","o":40500,"p":38500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"8936017367046":{"n":"TƯƠNG CÀ CHINSU CHAI 250G","o":19500,"p":20500,"d":"2026-11-15","why":"Thay đổi giá","m":""},"1013059000937":{"n":"NƯỚC GIẶT XẢ CHANTE 8 IN 1 HƯƠNG HOA HỒNG ALEXANDRINE PHÁP TÚI 3.05KG","o":119000,"p":125000,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1053102000228":{"n":"XỐT GIA VỊ HOÀN CHỈNH CHINSU GÀ CHIÊN NƯỚC MẮM GÓI 70G","o":8600,"p":8800,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000229":{"n":"XỐT GIA VỊ HOÀN CHỈNH CHINSU THỊT KHO TRỨNG GÓI 70G","o":8600,"p":8800,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000956":{"n":"XỐT NÊM SẴN THỊT NƯỚNG CHINSU GÓI 80G","o":10500,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102000978":{"n":"Sa Tế tôm ớt sả Chinsu Hũ 90gr/85gr","o":11500,"p":12100,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1053102001028":{"n":"XỐT NHÀ HÀNG CHIN-SU NƯỚNG MUỐI ỚT GÓI 80G","o":10500,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053102001087":{"n":"XỐT GVHC LẨU THÁI CHIN-SU MỚI GÓI 80GR","o":12600,"p":12000,"d":"2026-11-14","why":"Thay đổi giá","m":"MUA 4 BẤT KỲ TẶNG 1 (SẢN PHẨM TẶNG CÓ GIÁ NHỎ NHẤT)"},"1053106000189":{"n":"MUỐI ỚT XANH CHINSU CHAI PET 200G","o":26500,"p":28000,"d":"2026-11-14","why":"Thay đổi giá","m":""},"1063083000315":{"n":"HỒNG TRÀ BUPNON TEA365 HƯƠNG ĐÀO CHAI 500ML/450ML","o":8000,"p":11700,"d":"2026-11-14","why":"Thay đổi giá","m":"CHỈ 25.000Đ 3 CHAI"},"1053102001049":{"n":"KHO QUẸT NAM NGƯ HỦ 200G","o":38000,"p":36000,"d":"2026-11-13","why":"","m":""},"1063084000271":{"n":"NƯỚC TĂNG LỰC WAKEUP 247 AMAZON GUARANA LON 250ML","o":0,"p":13000,"d":"2026-11-13","why":"","m":""},"9892850000165":{"n":"NƯỚC TĂNG LỰC CÀ PHÊ 247 330ML","o":0,"p":11500,"d":"2026-11-13","why":"","m":""},"9902852000020":{"n":"XÚC XÍCH TIỆT TRÙNG PONNIE VỊ BÒ GÓI 175GR/198G (AL)","o":19000,"p":23000,"d":"2026-11-13","why":"Thay đổi giá","m":""}}};
 let PROMO = LS.get('tem_promo', null) || PROMO0;
+let MASTER = LS.get('tem_master', {});
+let SCAN_ACT = { code: '', name: '' };
+
+function todayIso() { const t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
+function inferUnitFromName(name) {
+  const s = fold(name);
+  const rules = [['loc', 'Lốc'], ['goi', 'Gói'], ['chai', 'Chai'], ['hop', 'Hộp'], ['lon', 'Lon'], ['tui', 'Túi'], ['bich', 'Bịch'], ['hu', 'Hũ'], ['ly', 'Ly'], ['to', 'Tô'], ['cay', 'Cây'], ['vi', 'Vỉ'], ['kg', 'Kg']];
+  for (const [k, v] of rules) {
+    if (new RegExp('(?:^|\\s)' + k + '(?=\\s|\\d|$)', 'i').test(s)) return v;
+  }
+  return '';
+}
+function hashCodeKey(name) {
+  const s = fold(name).replace(/[^a-z0-9]/g, '');
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return 'SP' + String(h).padStart(8, '0').slice(-8);
+}
+function infoOf(code) {
+  if (!code) return null;
+  const p = PROMO.items[code] || null;
+  const m = MASTER[code] || null;
+  if (!p && !m) return null;
+  if (p && p.p) {
+    return Object.assign({}, m || {}, p, {
+      cprice: p.cprice || (m && m.cprice) || 0,
+      cqty: p.cqty || (m && m.cqty) || 0,
+      loc: p.loc || (m && m.loc) || '',
+      unit: p.unit || (m && m.unit) || '',
+      _fromMaster: false
+    });
+  }
+  if (m) return Object.assign({}, p || {}, m, { _fromMaster: true });
+  return p;
+}
+function masterInfo() {
+  const el = $('minfo'); if (!el) return;
+  const n = Object.keys(MASTER).length;
+  el.textContent = n
+    ? 'Bộ nhớ máy đang giữ giá ' + n + ' sản phẩm (tự nhớ khi in/lưu & từ bảng giá tổng).'
+    : 'Chưa nạp bảng giá tổng. Bạn có thể nạp file .xlsx/.csv danh mục giá tổng hoặc để app tự nhớ dần mỗi khi in/lưu sản phẩm.';
+}
+function rememberProduct(f, extraBarcode) {
+  if (!f) return;
+  const price = num(f.price), nm = String(f.name || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!price || !nm) return;
+  let code = String(f.code || '').trim();
+  if (!code) code = hashCodeKey(nm);
+  const prev = MASTER[code] || {};
+  MASTER[code] = {
+    n: nm,
+    p: price,
+    o: num(f.oprice) || prev.o || 0,
+    unit: (f.unit || '').trim() || prev.unit || inferUnitFromName(nm) || 'Gói',
+    cprice: num(f.cprice) || prev.cprice || 0,
+    cqty: num(f.cqty) || prev.cqty || 0,
+    loc: (f.loc || '').trim() || prev.loc || '',
+    m: (f.km || '').trim() || prev.m || '',
+    at: todayIso()
+  };
+  LS.set('tem_master', MASTER);
+  const bc = String(extraBarcode || PENDING_BC || '').replace(/\D/g, '') || String(extraBarcode || PENDING_BC || '').trim();
+  if (bc && bc !== code) {
+    const bm = bcMap(); bm[bc] = code; LS.set('tem_bcmap', bm);
+    if (PENDING_BC) PENDING_BC = '';
+  }
+  mergeCat();
+  masterInfo();
+}
+function mergeMasterItems(items, bcLinks) {
+  for (const c in items) {
+    const b = items[c], prev = MASTER[c] || {};
+    MASTER[c] = Object.assign({}, prev, b, {
+      n: b.n || prev.n || '',
+      p: b.p || prev.p || 0,
+      o: b.o || prev.o || 0,
+      unit: b.unit || prev.unit || '',
+      cprice: b.cprice || prev.cprice || 0,
+      cqty: b.cqty || prev.cqty || 0,
+      loc: b.loc || prev.loc || '',
+      m: b.m || prev.m || '',
+      at: b.d || todayIso()
+    });
+  }
+  LS.set('tem_master', MASTER);
+  if (bcLinks && Object.keys(bcLinks).length) {
+    const bm = bcMap();
+    for (const k in bcLinks) bm[k] = bcLinks[k];
+    LS.set('tem_bcmap', bm);
+  }
+  mergeCat();
+  masterInfo();
+}
 function promoInfo() {
   const n = Object.keys(PROMO.items).length, files = PROMO.files || [PROMO.file], per = periodOf(PROMO);
   $('pinfo').textContent = 'Đang dùng: ' + files.join(' + ') + ' · ' + n + ' sản phẩm' + (per ? ' · đợt tháng ' + perText(per) : '') + (PROMO.at ? ' · nạp lần cuối ngày ' + dmy(PROMO.at) : '') + (PROMO === PROMO0 ? ' (dữ liệu gốc)' : '') + '.';
   mergeCat();
 }
 function mergeCat() {
-  const have = new Set(CAT.map(p => p[0]));
-  for (const c in PROMO.items) if (!have.has(c)) CAT.push([c, PROMO.items[c].n]);
-  CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
+  const byCode = {};
+  CAT.forEach(p => byCode[p[0]] = p);
+  for (const c in PROMO.items) {
+    const n = PROMO.items[c].n || '';
+    if (!byCode[c]) { const entry = [c, n]; CAT.push(entry); byCode[c] = entry; }
+    else if (n && !byCode[c][1]) byCode[c][1] = n;
+  }
+  for (const c in MASTER) {
+    const n = MASTER[c].n || '';
+    if (!byCode[c]) { const entry = [c, n]; CAT.push(entry); byCode[c] = entry; }
+    else if (n && !byCode[c][1]) byCode[c][1] = n;
+  }
+  CAT.forEach(p => { p.f = fold(p[1] + ' ' + p[0]); p.k = catOf(p[1]); });
   BASE = null;
 }
 function isoOf(v) {
@@ -3737,23 +4065,75 @@ function isoOf(v) {
   const s = String(v || '').trim(); let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s); if (m) return m[3] + '-' + pad(+m[2]) + '-' + pad(+m[1]);
   m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? m[0] : '';
 }
-function parsePromo(buf, name) {
-  const wb = XLSX.read(buf, { type: 'array' }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+function parseSheetRows(buf, name, strictPromo) {
+  const wb = XLSX.read(buf, { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
   let hi = -1, H = [];
-  for (let i = 0; i < Math.min(rows.length, 20); i++) { const h = rows[i].map(v => fold(v).trim()); if (h.some(v => /^ma san pham|^ma sp/.test(v)) && h.some(v => /gia moi|gia ban/.test(v))) { hi = i; H = h; break; } }
-  if (hi < 0) throw new Error('không thấy cột "Mã sản phẩm" và "Giá mới"');
-  const col = res => { for (const re of res) { const i = H.findIndex(v => re.test(v)); if (i >= 0) return i; } return -1; };
-  const cc = col([/^ma san pham$/, /^ma san pham|^ma sp/]), cn = col([/^ten san pham|^ten sp/]), co = col([/^gia cu/]), cp = col([/^gia moi/, /^gia ban/]), cd = col([/^ngay thay doi|^ngay/]), cw = col([/^muc dich/]), cm = col([/^noi dung thong diep|thong diep|noi dung km/]);
-  const items = {};
-  for (let j = hi + 1; j < rows.length; j++) {
-    const r = rows[j], c = String(r[cc] || '').trim().replace(/\.0+$/, ''); if (!c) continue;
-    const d = cd >= 0 ? isoOf(r[cd]) : '';
-    if (items[c] && items[c].d >= d) continue;
-    items[c] = { n: String(cn >= 0 ? r[cn] : '').replace(/\s+/g, ' ').trim(), o: num(co >= 0 ? r[co] : 0), p: num(r[cp]), d, why: cw >= 0 ? String(r[cw] || '').trim() : '', m: cm >= 0 ? String(r[cm] || '').replace(/\s+/g, ' ').trim() : '' };
+  const priceRe = /gia moi|gia ban|gia le|don gia|gia niem yet|gia km|^gia$|price/;
+  const codeRe = /^ma san pham|^ma sp|^ma hang|\bsku\b|item code|barcode|ma vach|\bean\b/;
+  const nameRe = /^ten san pham|^ten sp|^ten hang|san pham|mo ta|\bname\b/;
+  for (let i = 0; i < Math.min(rows.length, 25); i++) {
+    const h = rows[i].map(v => fold(v).trim());
+    const hasPrice = h.some(v => priceRe.test(v));
+    const hasCode = h.some(v => codeRe.test(v));
+    const hasName = h.some(v => nameRe.test(v));
+    if (hasPrice && (hasCode || (!strictPromo && hasName))) { hi = i; H = h; break; }
   }
-  if (!Object.keys(items).length) throw new Error('file không có dòng sản phẩm nào');
-  const t = new Date();
-  return { file: name, at: t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()), items };
+  if (hi < 0) throw new Error(strictPromo ? 'không thấy cột "Mã sản phẩm" và "Giá mới / Giá bán"' : 'không thấy cột "Tên SP / Mã SP" và cột giá');
+  const col = res => { for (const re of res) { const i = H.findIndex(v => re.test(v)); if (i >= 0) return i; } return -1; };
+  const cc = col([/^ma san pham$/, /^ma sp$/, /^ma san pham|^ma sp|^ma hang|\bsku\b|item code/, /barcode|ma vach|\bean\b/]);
+  const cb = col([/barcode|ma vach|\bean\b/]);
+  const cn = col([/^ten san pham|^ten sp/, /^ten hang|san pham/, /mo ta|\bname\b/]);
+  const co = col([/^gia cu|^gia goc/]);
+  const cp = col([/^gia moi/, /^gia ban le|^gia ban/, /^gia km/, /^don gia|^gia le|^gia niem yet/, /^gia$|price/]);
+  const cd = col([/^ngay thay doi|^ngay/]);
+  const cw = col([/^muc dich/]);
+  const cm = col([/^noi dung thong diep|thong diep|noi dung km/]);
+  const cu = col([/^dvt$|^don vi|^don vi tinh/]);
+  const ccp = col([/gia thung|gia 1 thung/]);
+  const ccq = col([/sl.?thung|so luong.?thung|quy cach/]);
+  const cloc = col([/^vi tri|^ke\b/]);
+
+  const items = {}, bcLinks = {}; let count = 0, bcCount = 0;
+  for (let j = hi + 1; j < rows.length; j++) {
+    const r = rows[j];
+    const nm = String(cn >= 0 ? r[cn] : '').replace(/\s+/g, ' ').trim();
+    let c = cc >= 0 ? String(r[cc] || '').trim().replace(/\.0+$/, '') : '';
+    const bc = cb >= 0 ? String(r[cb] || '').trim().replace(/\.0+$/, '') : '';
+    if (!c && bc) c = bc;
+    if (!c && !strictPromo && nm) c = hashCodeKey(nm);
+    if (!c) continue;
+    const pVal = num(cp >= 0 ? r[cp] : 0);
+    if (!strictPromo && !pVal && !nm) continue;
+    const d = cd >= 0 ? isoOf(r[cd]) : '';
+    if (items[c] && items[c].d && d && items[c].d >= d) continue;
+    items[c] = {
+      n: nm || (items[c] && items[c].n) || '',
+      o: num(co >= 0 ? r[co] : 0),
+      p: pVal,
+      d,
+      why: cw >= 0 ? String(r[cw] || '').trim() : '',
+      m: cm >= 0 ? String(r[cm] || '').replace(/\s+/g, ' ').trim() : '',
+      unit: cu >= 0 ? String(r[cu] || '').trim() : '',
+      cprice: ccp >= 0 ? num(r[ccp]) : 0,
+      cqty: ccq >= 0 ? num(r[ccq]) : 0,
+      loc: cloc >= 0 ? String(r[cloc] || '').trim().toUpperCase() : ''
+    };
+    if (bc && bc !== c) { bcLinks[bc] = c; bcCount++; }
+    count++;
+  }
+  if (!Object.keys(items).length) throw new Error('file không có dòng sản phẩm hợp lệ nào');
+  return { file: name, at: todayIso(), items, bcLinks, count: Object.keys(items).length, bcCount };
+}
+function parsePromo(buf, name) {
+  const res = parseSheetRows(buf, name, true);
+  if (Object.keys(res.bcLinks).length) {
+    const bm = bcMap(); for (const k in res.bcLinks) bm[k] = res.bcLinks[k]; LS.set('tem_bcmap', bm);
+  }
+  return { file: res.file, at: res.at, items: res.items };
+}
+function parseMasterSheet(buf, name) {
+  return parseSheetRows(buf, name, false);
 }
 function periodOf(P) {
   if (!P) return '';
@@ -3777,25 +4157,33 @@ function mergePromo(old, P) {
 }
 function endOfMonth(iso) { const m = /^(\d{4})-(\d{2})/.exec(iso || ''); if (!m) return ''; const d = new Date(+m[1], +m[2], 0); return m[1] + '-' + m[2] + '-' + pad(d.getDate()); }
 function applyProduct(code, name, quiet) {
-  const it = PROMO.items[code];
+  const it = infoOf(code);
   $('name').value = (name || (it && it.n) || '').toUpperCase(); $('code').value = code;
-  const m = /(?:^|\s)(GÓI|CHAI|HỘP|LON|LY|TÔ|BỊCH|TÚI|LỐC|HŨ)(?=\s|\d|$)/i.exec($('name').value);
-  if (m) $('unit').value = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+  const uFromName = inferUnitFromName($('name').value);
+  if (it && it.unit) $('unit').value = it.unit;
+  else if (uFromName) $('unit').value = uFromName;
   ['price', 'oprice', 'km', 'cprice', 'cqty', 'kprice', 'loc', 'origin', 'plu', 'a4save'].forEach(k => $(k).value = '');
   $('kunit').value = 'Kg'; $('showcprice').checked = true; KAUTO = true;
   $('d1').value = ''; $('d2').value = '';
   if (it) {
     if (it.p) { $('price').value = it.p; autoK(true); }
+    if (it.cprice) $('cprice').value = it.cprice;
+    if (it.cqty) $('cqty').value = it.cqty;
+    if (it.loc) $('loc').value = it.loc;
     if (it.d) { $('d1').value = it.d; $('d2').value = endOfMonth(it.d); }
     if (it.m) { setType('km', true); $('kmstyle').value = 'msg'; $('kmsize').value = '50'; $('km').value = it.m; if (it.o && it.p && it.p < it.o) $('oprice').value = it.o; }
     else if (it.o && it.p && it.p < it.o) { setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; $('oprice').value = it.o; }
     else if (TYPE !== 'a4') setType('thuong', true);
-    if (!quiet) show('msg', 'info', it.m ? 'Có khuyến mãi: ' + it.m + '. App đã chọn tem Khuyến mại + thông điệp.' : (it.o && it.p < it.o) ? 'Đang giảm giá ' + money(it.o) + ' → ' + money(it.p) + 'đ. App đã chọn tem Khuyến mại giảm giá.' : 'Giá mới ' + money(it.p) + 'đ (' + (it.why || 'cập nhật') + ' ngày ' + dmy(it.d) + ').');
-  } else if (!quiet) show('msg', 'info', 'Sản phẩm này chưa có trong file khuyến mãi. Anh nhập giá và nội dung vào ô trống.');
+    if (!quiet) {
+      show('msg', 'info', it._fromMaster
+        ? 'Đã lấy giá nhớ sẵn trong máy: ' + money(it.p) + 'đ' + (it.cprice ? ' (Thùng ' + money(it.cprice) + 'đ)' : '') + '.'
+        : (it.m ? 'Có khuyến mãi: ' + it.m + '. App đã chọn tem Khuyến mại + thông điệp.' : (it.o && it.p < it.o) ? 'Đang giảm giá ' + money(it.o) + ' → ' + money(it.p) + 'đ. App đã chọn tem Khuyến mại giảm giá.' : 'Giá mới ' + money(it.p) + 'đ (' + (it.why || 'cập nhật') + ' ngày ' + dmy(it.d) + ').'));
+    }
+  } else if (!quiet) show('msg', 'info', 'Sản phẩm này chưa có giá. Anh có thể bấm "Tra giá BHX" ở góc phải hoặc nhập tay.');
   if (!quiet) draw();
 }
 
-// ---------- quét mã vạch live ----------
+// ---------- quét mã vạch & tra giá Bách Hóa Xanh ----------
 let PENDING_BC = '';
 function bcMap() { return LS.get('tem_bcmap', {}); }
 function findByCode(v) {
@@ -3805,6 +4193,82 @@ function findByCode(v) {
   if (!hit) { const m = bcMap()[digits || raw]; if (m) hit = has(m); }
   if (!hit && digits.length >= 10) hit = CAT.find(p => digits.indexOf(p[0]) >= 0 || raw.indexOf(p[0]) >= 0);
   return hit;
+}
+function showScanAct(code, name, title) {
+  SCAN_ACT = { code: code || '', name: name || '' };
+  $('sa-title').textContent = title || ('Chưa có giá cho mã ' + (code || name));
+  $('scanact').classList.add('on');
+}
+function hideScanAct() { $('scanact').classList.remove('on'); }
+async function doLookupBHX(query, target, barcode) {
+  const qStr = String(query || barcode || '').trim();
+  if (!(NATIVE && typeof AndroidPrinter.lookupProduct === 'function')) {
+    const url = /^\d{8,14}$/.test(qStr)
+      ? 'https://www.google.com/search?q=' + encodeURIComponent('site:bachhoaxanh.com ' + qStr)
+      : 'https://www.bachhoaxanh.com/tim-kiem?key=' + encodeURIComponent(qStr);
+    window.open(url, '_blank');
+    const mt = target === 'ocr' ? 'ocrmsg' : target === 'detail' ? 'msg' : 'smsg';
+    show(mt, 'info', 'Đã mở web tra giá Bách Hóa Xanh. Trong app Android sẽ có nút “Lấy Tên & Giá” tự điền vào form.');
+    return;
+  }
+  const mt = target === 'ocr' ? 'ocrmsg' : target === 'detail' ? 'msg' : 'smsg';
+  show(mt, 'info', 'Đang mở tra giá Bách Hóa Xanh…');
+  const r = await natCall(180000, id => AndroidPrinter.lookupProduct(id, qStr));
+  if (!r || !r.ok || !r.item) {
+    if (r && r.error !== 'cancel') show(mt, 'bad', 'Không tra được giá: ' + (r.error || 'lỗi không xác định'));
+    else show(mt, 'info', 'Đã đóng tra giá.');
+    return;
+  }
+  const it = r.item;
+  const nm = String(it.name || '').trim().toUpperCase();
+  const pr = num(it.price), op = num(it.oprice);
+  const unit = (it.unit || '').trim() || inferUnitFromName(nm) || 'Gói';
+  const bc = String(barcode || PENDING_BC || '').trim();
+
+  if (target === 'ocr') {
+    if (nm) $('o-name').value = nm;
+    if (pr) $('o-price').value = String(pr);
+    $('o-oprice').value = op > pr ? String(op) : '';
+    if (unit) $('o-unit').value = unit;
+    if (bc && !$('o-code').value.trim()) $('o-code').value = bc;
+    if (op > pr) $('o-type').value = 'km';
+    show('ocrmsg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ.');
+    return;
+  }
+  hideScanAct();
+  if (target === 'detail') {
+    if (nm) $('name').value = nm;
+    if (pr) { $('price').value = String(pr); autoK(true); }
+    $('unit').value = unit;
+    if (op > pr) { $('oprice').value = String(op); setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; }
+    if (bc && !$('code').value.trim()) $('code').value = bc;
+    draw();
+    show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ.');
+    return;
+  }
+  // target === 'list'
+  EDIT_QID = null;
+  if (bc) PENDING_BC = bc;
+  setForm({
+    type: op > pr ? 'km' : 'thuong',
+    kmstyle: op > pr ? 'giam' : 'msg',
+    kmsize: op > pr ? '40' : '50',
+    name: nm,
+    price: pr ? String(pr) : '',
+    oprice: op > pr ? String(op) : '',
+    unit,
+    cprice: '',
+    cqty: '',
+    showcprice: true,
+    code: bc,
+    loc: '',
+    km: it.km || '',
+    copies: '1',
+    qr: true,
+    star: false
+  });
+  show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ. In hoặc lưu để app nhớ cho lần sau!');
+  go('detail');
 }
 function natScan() { return new Promise(res => { const id = ++CBN; CBS[id] = res; AndroidPrinter.scan(id); }); }
 function webScan() {
@@ -3831,8 +4295,19 @@ async function doScan() {
   else { show('smsg', 'bad', 'Máy này chưa hỗ trợ quét mã.'); return; }
   if (!r.ok) { if (r.error !== 'cancel') show('smsg', 'bad', 'Không quét được: ' + r.error); return; }
   const v = String(r.value || '').trim(), hit = findByCode(v);
-  if (hit) { PENDING_BC = ''; useProduct(hit[0], hit[1]); }
-  else { PENDING_BC = v.replace(/\D/g, '') || v; show('smsg', 'info', 'Chưa biết mã vạch ' + v + '. Anh gõ tìm sản phẩm bằng tên rồi bấm Dùng, app sẽ nhớ mã vạch cho lần quét sau.'); if (curView() !== 'list') go('list'); $('q').focus(); }
+  if (hit) {
+    const info = infoOf(hit[0]);
+    if (info && info.p) { PENDING_BC = ''; hideScanAct(); useProduct(hit[0], hit[1]); return; }
+    PENDING_BC = v.replace(/\D/g, '') || v;
+    if (curView() !== 'list') go('list');
+    show('smsg', 'info', 'Tìm thấy "' + hit[1] + '" nhưng chưa có giá. Anh tra giá BHX hoặc tự nhập nhanh:');
+    showScanAct(hit[0], hit[1], 'SP "' + hit[1].slice(0, 38) + '" chưa có giá');
+  } else {
+    PENDING_BC = v.replace(/\D/g, '') || v;
+    if (curView() !== 'list') go('list');
+    show('smsg', 'info', 'Chưa biết mã vạch ' + v + '. Chọn cách lấy thông tin sản phẩm bên dưới:');
+    showScanAct(PENDING_BC, '', 'Mã vạch ' + v + ' chưa có trong máy');
+  }
 }
 
 // ---------- biểu tượng, danh mục, điều hướng ----------
@@ -3866,6 +4341,7 @@ const IC = {
   food: 'M12 7c-3-2-8-1-8 5s4 9 6 9c1 0 1.5-.5 2-.5s1 .5 2 .5c2 0 6-3 6-9s-5-7-8-5zM12 7c0-2 1-4 3-5',
   spray: 'M8 10h7v11H8zM9 10V6h5v4M14 6h3M18 3v6',
   candy: 'M8.5 8.5a5 5 0 0 1 7 7 5 5 0 0 1-7-7zM8.5 8.5L5 5 3 6l2 3M15.5 15.5L19 19l2-1-2-3',
+  globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z',
   dots: 'M5 12h.01M12 12h.01M19 12h.01'
 };
 function icon(n, cls) { return '<i class="ic' + (cls ? ' ' + cls : '') + '"><svg viewBox="0 0 24 24"' + (n === 'dots' ? ' style="stroke-width:3.5"' : '') + '><path d="' + (IC[n] || '') + '"/></svg></i>'; }
@@ -3911,18 +4387,19 @@ function hidden() { return HID || (HID = new Set(LS.get('tem_hide', []))); }
 function setHidden(a) { LS.set('tem_hide', a); HID = null; }
 function base() {
   if (BASE) return BASE;
-  const dOf = p => (PROMO.items[p[0]] && PROMO.items[p[0]].d) || '';
+  const dOf = p => { const it = infoOf(p[0]); return (it && (it.d || it.at)) || ''; };
   CAT.forEach(p => { if (!p.f) p.f = fold(p[1] + ' ' + p[0]); if (!p.k) p.k = catOf(p[1]); p.s = p.f; p.d = dOf(p); });
   return BASE = CAT.slice().sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : a.s < b.s ? -1 : a.s > b.s ? 1 : 0);
 }
 function listItems() {
   const t = fold($('q').value).split(/\s+/).filter(Boolean), hid = hidden(), all = LCAT === 'all';
-  return base().filter(p => (all || p.k === LCAT) && (!LONLY || PROMO.items[p[0]]) && (!hid.size || !hid.has(p[0])) && (!t.length || t.every(w => p.f.indexOf(w) >= 0)));
+  return base().filter(p => (all || p.k === LCAT) && (!LONLY || (infoOf(p[0]) && infoOf(p[0]).p)) && (!hid.size || !hid.has(p[0])) && (!t.length || t.every(w => p.f.indexOf(w) >= 0)));
 }
 function priceTag(it) {
   if (!it) return '';
   if (it.m) return '<span class="tag">KM</span>';
   if (it.o && it.p && it.p < it.o) return '<span class="tag dn">-' + Math.round((1 - it.p / it.o) * 100) + '%</span>';
+  if (it._fromMaster) return '<span class="tag bl">Đã nhớ</span>';
   return '';
 }
 function renderChips() {
@@ -3933,19 +4410,22 @@ function renderChips() {
 function renderList() {
   if (CHIPCAT !== LCAT) renderChips();
   $('fbtn').classList.toggle('on', LONLY);
-  const arr = listItems(), box = $('plist');
-  $('total').textContent = 'Tổng: ' + arr.length + ' sản phẩm' + (LONLY ? ' (chỉ SP có trong file giá)' : '');
+  const arr = listItems(), box = $('plist'), qv = $('q').value.trim();
+  $('total').textContent = 'Tổng: ' + arr.length + ' sản phẩm' + (LONLY ? ' (chỉ SP đã có giá)' : '');
   box.innerHTML = arr.length ? arr.slice(0, LLIM).map(p => {
-    const it = PROMO.items[p[0]];
-    return '<div class="pi' + (LSEL.has(p[0]) ? ' sel' : '') + '" data-c="' + p[0] + '">' + thumb(p[1]) + '<div class="pb"><div class="pn">' + esc(p[1]) + '</div><div class="pm">Mã: ' + p[0] + (it && it.m ? ' · ' + esc(it.m) : '') + '</div><div class="pp">' + (it && it.p ? '<b>' + money(it.p) + 'đ</b>' + (it.o && it.o > it.p ? '<s>' + money(it.o) + 'đ</s>' : '') : '<span class="pm">Chưa có giá</span>') + priceTag(it) + (it && it.d ? '<small>' + dmy(it.d) + '</small>' : '') + '</div></div><div class="pa"><button class="btn sm pri" data-use>Dùng</button><button class="btn sm red" data-del>Xóa</button></div></div>';
-  }).join('') : '<div class="empty">Không thấy sản phẩm nào.<br>Anh bấm biểu tượng ✎ ở góc trên để tạo tem tự nhập.</div>';
+    const it = infoOf(p[0]);
+    const hasPrice = !!(it && it.p);
+    return '<div class="pi' + (LSEL.has(p[0]) ? ' sel' : '') + '" data-c="' + esc(p[0]) + '">' + thumb(p[1]) + '<div class="pb"><div class="pn">' + esc(p[1]) + '</div><div class="pm">Mã: ' + esc(p[0]) + (it && it.m ? ' · ' + esc(it.m) : '') + '</div><div class="pp">' + (hasPrice ? '<b>' + money(it.p) + 'đ</b>' + (it.o && it.o > it.p ? '<s>' + money(it.o) + 'đ</s>' : '') : '<span class="pm">Chưa có giá</span>') + priceTag(it) + (it && it.d ? '<small>' + dmy(it.d) + '</small>' : (it && it.at ? '<small>' + dmy(it.at) + '</small>' : '')) + '</div></div><div class="pa"><button class="btn sm pri" data-use>Dùng</button>' + (!hasPrice ? '<button class="btn sm blue" data-bhx>Tra BHX</button>' : '<button class="btn sm red" data-del>Xóa</button>') + '</div></div>';
+  }).join('') : '<div class="empty">Không thấy sản phẩm trong danh sách.' + (qv ? '<br><button class="btn blue" data-qbhx style="margin-top:10px">' + icon('globe') + 'Tra “' + esc(qv.slice(0, 28)) + '” trên Bách Hóa Xanh</button>' : '') + '<br><span style="display:inline-block;margin-top:8px">Hoặc bấm biểu tượng ✎ ở góc trên để tạo tem tự nhập.</span></div>';
   $('pmore').style.display = arr.length > LLIM ? '' : 'none';
   const nh = hidden().size; $('unhide').style.display = nh ? '' : 'none'; $('unhide').textContent = 'Hiện lại ' + nh + ' sản phẩm đã xóa khỏi danh sách';
   selbar();
 }
 function listClick(e) {
+  if (e.target.closest('[data-qbhx]')) { doLookupBHX($('q').value.trim(), 'list', ''); return; }
   const el = e.target.closest('.pi'); if (!el) return;
   const c = el.dataset.c;
+  if (e.target.closest('[data-bhx]')) { const p = CAT.find(x => x[0] === c); if (p) doLookupBHX(p[1] || c, 'list', c); return; }
   if (e.target.closest('[data-use]')) { const p = CAT.find(x => x[0] === c); useProduct(p[0], p[1]); return; }
   const del = e.target.closest('[data-del]');
   if (del) { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Chắc?'; return; } const h = LS.get('tem_hide', []); h.push(c); setHidden(h); LSEL.delete(c); renderList(); return; }
@@ -3988,7 +4468,7 @@ async function printMany() {
   $('selprint').disabled = true; show('smsg', 'info', 'Đang gửi ' + done.length * copies + ' tem tới ' + ip + '…');
   try {
     const j = await tSend(ip, all);
-    if (j.ok) { done.forEach(f => addHist(f, true)); LSEL.clear(); renderList(); pstat(true, ip + ' sẵn sàng'); show('smsg', 'ok', 'Đã in ' + done.length + ' sản phẩm (' + done.length * copies + ' tem).' + (skip.length ? ' Bỏ qua ' + skip.length + ' SP chưa có giá.' : '')); }
+    if (j.ok) { done.forEach(f => { addHist(f, true); rememberProduct(f); }); LSEL.clear(); renderList(); pstat(true, ip + ' sẵn sàng'); show('smsg', 'ok', 'Đã in ' + done.length + ' sản phẩm (' + done.length * copies + ' tem).' + (skip.length ? ' Bỏ qua ' + skip.length + ' SP chưa có giá.' : '')); }
     else { show('smsg', 'bad', 'Không in được: ' + j.error); pstat(false, 'Lỗi khi in'); }
   } catch (e) { show('smsg', 'bad', 'Không gửi được tới máy in.'); }
   $('selprint').disabled = false;
@@ -4000,7 +4480,7 @@ function renderCats() {
   $('cgrid').querySelectorAll('.cat').forEach(b => b.onclick = () => { LCAT = b.dataset.c; LLIM = 40; go('list'); });
 }
 function renderHead() {
-  const name = $('name').value.trim(), code = $('code').value.trim(), it = PROMO.items[code], price = num($('price').value), k = catOf(name);
+  const name = $('name').value.trim(), code = $('code').value.trim(), it = infoOf(code), price = num($('price').value), k = catOf(name);
   $('hth').innerHTML = icon(CATN[k][2]);
   $('hname').textContent = name || 'Tem mới (chưa có tên)';
   $('hcode').textContent = 'Mã: ' + (code || '—');
@@ -4013,8 +4493,8 @@ function renderHead() {
   else if (it && it.m) km = '<span class="tag">' + esc(it.m) + '</span>';
   else if (old && price && price < old) km = '<span class="tag dn">Giảm ' + Math.round((1 - price / old) * 100) + '%</span>';
   $('hkm').innerHTML = km;
-  $('hdate').textContent = 'Đổi giá: ' + (it && it.d ? dmy(it.d) : '—');
-  $('hwhy').textContent = it ? (it.why || 'Có trong file giá') : 'Nhập tay / OCR';
+  $('hdate').textContent = 'Đổi giá: ' + (it && (it.d || it.at) ? dmy(it.d || it.at) : '—');
+  $('hwhy').textContent = it ? (it._fromMaster ? 'Đã nhớ trong máy' : (it.why || 'Có trong file giá')) : 'Nhập tay / OCR';
 }
 
 CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
@@ -4029,9 +4509,70 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
   const f = LS.get('tem_form', null);
   if (f) { setForm(f); } else setForm({ type: 'thuong', kmstyle: 'msg', kmsize: '50', name: 'MÌ MILIKET GIẤY SA TẾ 75GR', price: '4700', unit: 'Gói', cprice: '132000', cqty: '30', showcprice: true, code: '1053047000343', loc: 'K42 M2 VT1 TB3', km: 'MUA 2 TẶNG 1', copies: '1', qr: true, star: false });
   promoInfo();
+  masterInfo();
   updateQBadge();
 
   $('scan').onclick = doScan;
+  $('sa-close').onclick = hideScanAct;
+  $('sa-lookup').onclick = () => {
+    const q = SCAN_ACT.name || SCAN_ACT.code || $('q').value.trim();
+    doLookupBHX(q, 'list', SCAN_ACT.code);
+  };
+  $('sa-pkg').onclick = () => {
+    const bc = SCAN_ACT.code || PENDING_BC || '';
+    hideScanAct();
+    setOcrMode('pkg');
+    if (bc) $('o-code').value = bc;
+    if (SCAN_ACT.name) $('o-name').value = SCAN_ACT.name;
+    go('ocr');
+  };
+  $('sa-manual').onclick = () => {
+    const bc = SCAN_ACT.code || PENDING_BC || '';
+    const nm = SCAN_ACT.name || '';
+    hideScanAct();
+    EDIT_QID = null;
+    if (bc) PENDING_BC = bc;
+    setForm({ type: 'thuong', name: nm, price: '', unit: inferUnitFromName(nm) || 'Gói', cprice: '', cqty: '', showcprice: true, code: bc, loc: '', km: '', oprice: '', copies: '1', qr: true, star: false });
+    show('msg', 'info', 'Nhập giá bán cho sản phẩm' + (bc ? ' (mã ' + bc + ')' : '') + '. Khi in hoặc lưu, app sẽ tự nhớ cho lần sau!');
+    go('detail');
+    setTimeout(() => $(nm ? 'price' : 'name').focus(), 250);
+  };
+
+  document.querySelectorAll('#ocrmode button').forEach(b => b.onclick = () => setOcrMode(b.dataset.om));
+  $('ocrlookup').onclick = () => {
+    const q = $('o-name').value.trim() || $('o-code').value.trim();
+    doLookupBHX(q, 'ocr', $('o-code').value.trim());
+  };
+  $('ocrchips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-chip]'); if (!b) return;
+    b.classList.toggle('on');
+    const chosen = [...$('ocrchips').querySelectorAll('button.on')].map(x => x.dataset.chip);
+    $('o-name').value = chosen.join(' ').toUpperCase();
+    const u = inferUnitFromName($('o-name').value);
+    if (u) $('o-unit').value = u;
+  });
+  $('ocrmatch').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mc]'); if (!b) return;
+    const code = b.dataset.mc, p = CAT.find(x => x[0] === code);
+    if (!p) return;
+    const info = infoOf(code);
+    $('o-name').value = p[1];
+    $('o-code').value = code;
+    if (info && info.p) $('o-price').value = String(info.p);
+    if (info && info.o && info.p && info.o > info.p) $('o-oprice').value = String(info.o);
+    if (info && info.cprice) $('o-cprice').value = String(info.cprice);
+    if (info && info.cqty) $('o-cqty').value = String(info.cqty);
+    if (info && info.loc) $('o-loc').value = info.loc;
+    if (info && info.unit) $('o-unit').value = info.unit;
+    if (info && info.m) { $('o-type').value = 'km'; $('o-km').value = info.m; }
+    show('ocrmsg', 'ok', 'Đã điền theo sản phẩm có sẵn: ' + p[1]);
+  });
+
+  $('d-lookup').onclick = () => {
+    const q = $('name').value.trim() || $('code').value.trim();
+    doLookupBHX(q, 'detail', $('code').value.trim());
+  };
+
   $('ocrcam').onclick = doOcrCamera;
   $('ocrgal').onclick = doOcrGallery;
   $('ocrfile').onchange = async e => {
@@ -4049,7 +4590,7 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
     };
     reader.readAsDataURL(file);
   };
-  $('ocr2detail').onclick = () => { EDIT_QID = null; setForm(readOcrForm()); go('preview'); };
+  $('ocr2detail').onclick = () => { const f = readOcrForm(); rememberProduct(f); EDIT_QID = null; setForm(f); go('preview'); };
   $('ocr2queue').onclick = () => { addToQueue(readOcrForm(), true); show('ocrmsg', 'ok', 'Đã thêm tem từ OCR vào Hàng đợi in.'); updateQBadge(); };
   $('ocrprint').onclick = async () => { $('ocrprint').disabled = true; await printOne(readOcrForm(), 'ocrmsg'); $('ocrprint').disabled = false; };
 
@@ -4067,7 +4608,17 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
     }
     catch (err) { show('pmsg2', 'bad', 'Không đọc được file: ' + (err.message || err)); }
   };
-  $('preset').onclick = () => { PROMO = PROMO0; try { localStorage.removeItem('tem_promo'); } catch (e) {} promoInfo(); show('pmsg2', 'ok', 'Đã dùng lại dữ liệu gốc.'); };
+  $('mloadbtn').onclick = () => $('mfile').click();
+  $('mfile').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    show('mmsg', 'info', 'Đang đọc bảng giá tổng ' + file.name + '…');
+    try {
+      const res = parseMasterSheet(new Uint8Array(await file.arrayBuffer()), file.name);
+      mergeMasterItems(res.items, res.bcLinks);
+      show('mmsg', 'ok', 'Đã nạp bảng giá tổng ' + file.name + ': ' + res.count + ' sản phẩm' + (res.bcCount ? ' (' + res.bcCount + ' mã vạch)' : '') + '. Bộ nhớ máy hiện có ' + Object.keys(MASTER).length + ' SP có giá.');
+    } catch (err) { show('mmsg', 'bad', 'Không đọc được file bảng giá tổng: ' + (err.message || err)); }
+  };
+  $('preset').onclick = () => { PROMO = PROMO0; try { localStorage.removeItem('tem_promo'); } catch (e) {} promoInfo(); show('pmsg2', 'ok', 'Đã dùng lại dữ liệu khuyến mãi gốc (bộ nhớ giá SP vẫn giữ nguyên).'); };
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => setType(b.dataset.t));
   document.querySelectorAll('#v-detail input,#v-detail textarea,#v-detail select,#v-set input,#v-set select,#printer,#ip').forEach(el => {
     if (el.id !== 'ttype') el.addEventListener('input', drawSoon);
@@ -4075,14 +4626,14 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
   });
   $('printer').addEventListener('change', () => { $('ip').style.display = $('printer').value === 'custom' ? '' : 'none'; pstat(null, 'Chưa kiểm tra máy in'); $('pdot').className = 'dot'; });
   $('ping').onclick = doPing; $('testtxt').onclick = doTest; $('print').onclick = doPrint; $('print2').onclick = doPrint;
-  $('save').onclick = () => { addHist(form(), false); show('msg', 'ok', 'Đã lưu vào lịch sử.'); };
+  $('save').onclick = () => { const f = form(); addHist(f, false); rememberProduct(f); show('msg', 'ok', 'Đã lưu vào lịch sử và tự nhớ giá sản phẩm.'); };
   const saveCurrentToQueue = () => {
     const f = form();
     if (!num(f.price)) { show('msg', 'bad', 'Nhập giá bán trước khi thêm vào hàng đợi.'); return; }
     if (!(f.name || '').trim()) { show('msg', 'bad', 'Nhập tên sản phẩm trước khi thêm vào hàng đợi.'); return; }
     if (EDIT_QID) {
       const arr = getQueue(), idx = arr.findIndex(x => x.qid === EDIT_QID);
-      if (idx >= 0) { arr[idx] = Object.assign({}, arr[idx], f, { type: normType(f.type) }); saveQueue(arr); EDIT_QID = null; show('msg', 'ok', 'Đã cập nhật tem trong hàng đợi.'); return; }
+      if (idx >= 0) { arr[idx] = Object.assign({}, arr[idx], f, { type: normType(f.type) }); saveQueue(arr); rememberProduct(f); EDIT_QID = null; show('msg', 'ok', 'Đã cập nhật tem trong hàng đợi.'); return; }
       EDIT_QID = null;
     }
     addToQueue(f, false);

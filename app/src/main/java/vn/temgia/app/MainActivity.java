@@ -2,6 +2,8 @@ package vn.temgia.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +13,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.pdf.PdfDocument;
 import android.media.ExifInterface;
 import android.net.Uri;
@@ -25,14 +29,30 @@ import android.print.PrintDocumentInfo;
 import android.print.PrintManager;
 import android.print.pdf.PrintedPdfDocument;
 import android.provider.MediaStore;
+import android.text.TextUtils;
 import android.util.Base64;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
@@ -525,6 +545,389 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int dp(int v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private static String formatVnd(long n) {
+        String s = String.valueOf(n);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            if (i > 0 && (s.length() - i) % 3 == 0) sb.append('.');
+            sb.append(s.charAt(i));
+        }
+        return sb.toString() + "đ";
+    }
+
+    private static final String EXTRACT_PRODUCT_JS =
+            "(function(){try{"
+            + "var cleanName=function(t){return String(t||'').replace(/\\s+/g,' ').replace(/\\s*[-|–]\\s*B[áa]ch\\s*h[oó]a\\s*XANH.*$/i,'').trim();};"
+            + "var unitMap=[['loc','Lốc'],['goi','Gói'],['chai','Chai'],['hop','Hộp'],['lon','Lon'],['tui','Túi'],['bich','Bịch'],['hu','Hũ'],['ly','Ly'],['to','Tô'],['cay','Cây'],['kg','Kg'],['vi','Vỉ'],['thung','Thùng']];"
+            + "var fold=function(s){return String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase();};"
+            + "var inferUnit=function(str){var f=fold(str);"
+            + "for(var i=0;i<unitMap.length;i++){var k=unitMap[i][0];if(new RegExp('/\\\\s*'+k+'\\\\b','i').test(f))return unitMap[i][1];}"
+            + "for(var i=0;i<unitMap.length;i++){var k=unitMap[i][0];if(k!=='thung'&&new RegExp('\\\\b'+k+'\\\\b','i').test(f))return unitMap[i][1];}"
+            + "return '';};"
+            + "var parseNum=function(s){return parseInt(String(s||'').replace(/[^\\d]/g,''),10)||0;};"
+            + "var isStrike=function(el){var cur=el;for(var d=0;cur&&d<4;d++,cur=cur.parentElement){var tn=(cur.tagName||'').toUpperCase();if(tn==='S'||tn==='DEL'||tn==='STRIKE')return true;try{var cs=window.getComputedStyle(cur);if(cs&&cs.textDecorationLine&&cs.textDecorationLine.indexOf('line-through')>=0)return true;}catch(e){}}return false;};"
+            + "var extractPrices=function(root){var norm=[],old=[],unit='';var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null,false);var node;var re=/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)(?:\\s*\\/\\s*([a-zA-Zà-ỹÀ-Ỹ]{1,6}))?/gi;var cnt=0;"
+            + "while((node=walker.nextNode())&&cnt<200){cnt++;var tx=node.nodeValue||'';if(tx.length>120)continue;var pe=node.parentElement;if(!pe)continue;var tn=(pe.tagName||'').toUpperCase();if(tn==='SCRIPT'||tn==='STYLE'||tn==='NOSCRIPT')continue;var m;re.lastIndex=0;while((m=re.exec(tx))!==null){var v=parseNum(m[1]);if(v<1000||v>50000000)continue;if(isStrike(pe))old.push(v);else{norm.push(v);if(!unit&&m[2])unit=inferUnit('/'+m[2]);}}}"
+            + "return{norm:norm,old:old,unit:unit};};"
+            + "var sel='';try{sel=String(window.getSelection()||'').trim();}catch(e){}"
+            + "if(sel){var sp=sel.match(/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)/i);if(sp){var pv=parseNum(sp[1]);var nm=cleanName(sel.replace(sp[0],''));if(pv>=1000)return JSON.stringify([{name:nm,price:pv,oprice:0,unit:inferUnit(sel),km:''}]);}}"
+            + "var out=[],seen={};"
+            + "var pushItem=function(name,price,oprice,unit,km){name=cleanName(name);if(!name||name.length<4||price<1000)return;var key=fold(name).slice(0,50)+'|'+price;if(seen[key])return;seen[key]=1;if(oprice<=price)oprice=0;if(!unit)unit=inferUnit(name);out.push({name:name.toUpperCase(),price:price,oprice:oprice,unit:unit,km:km||''});};"
+            + "var h1=document.querySelector('h1');var h1t=h1?cleanName(h1.innerText||h1.textContent):'';"
+            + "var isDetail=h1&&h1t.length>=5&&!/tim\\s*kiem|ket\\s*qua|bach\\s*hoa\\s*xanh$/i.test(fold(h1t));"
+            + "if(isDetail){var root=h1.closest('main,article,[class*=\"detail\"],[class*=\"product\"]')||h1.parentElement.parentElement||document.body;var pr=extractPrices(root);if(!pr.norm.length)pr=extractPrices(document.body);if(pr.norm.length){var p0=pr.norm[0];var o0=pr.old.filter(function(x){return x>p0;})[0]||0;if(!o0&&pr.norm.length>1){var hi=pr.norm.filter(function(x){return x>p0&&x<=p0*3;})[0];if(hi)o0=hi;}pushItem(h1t,p0,o0,pr.unit,'');}}"
+            + "var cards=document.querySelectorAll('a[href],div[class*=\"product\"],div[class*=\"item\"],div.g,div.MjjYud,article');"
+            + "for(var i=0;i<cards.length&&out.length<15;i++){var el=cards[i];var txt=(el.innerText||'').trim();if(txt.length<10||txt.length>500)continue;if(!/\\d{1,3}(?:\\.\\d{3})+\\s*(?:đ|₫)/.test(txt))continue;"
+            + "var titleEl=el.querySelector('h3,h2,h4,[class*=\"name\"],[class*=\"title\"]');var rawName='';"
+            + "if(titleEl)rawName=titleEl.innerText||titleEl.textContent||'';"
+            + "else if(el.tagName==='A'&&el.getAttribute('title'))rawName=el.getAttribute('title');"
+            + "else{var ls=txt.split('\\n').map(function(z){return z.trim();}).filter(function(z){return z.length>=6&&!/^[\\d.,\\sđ₫/%-]+$/i.test(z)&&!/mua ngay|them vao|xem them|giam gia/i.test(fold(z));});rawName=ls[0]||'';}"
+            + "var name=cleanName(rawName);if(!name||name.length<5)continue;if(location.hostname.indexOf('google.')>=0&&txt.toLowerCase().indexOf('bachhoaxanh')<0&&el.innerHTML.indexOf('bachhoaxanh')<0)continue;"
+            + "var pr2=extractPrices(el);if(!pr2.norm.length)continue;var p1=pr2.norm[0];var o1=pr2.old.filter(function(x){return x>p1;})[0]||0;pushItem(name,p1,o1,pr2.unit,'');}"
+            + "return JSON.stringify(out.slice(0,15));"
+            + "}catch(e){return JSON.stringify([]);}})();";
+
+    private void showProductLookupDialog(final int id, final String initialQuery) {
+        final String initQ = initialQuery == null ? "" : initialQuery.trim();
+        final boolean isBarcode = initQ.matches("^\\d{8,14}$");
+        final boolean[] replied = {false};
+        final boolean[] useGoogle = {isBarcode};
+
+        final Dialog dialog = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+        Window dw = dialog.getWindow();
+        if (dw != null) {
+            dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (Build.VERSION.SDK_INT >= 21) {
+                dw.setStatusBarColor(Color.parseColor("#0A8048"));
+            }
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+
+        // Top toolbar (#0A8048)
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.VERTICAL);
+        topBar.setBackgroundColor(Color.parseColor("#0A8048"));
+        topBar.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER_VERTICAL);
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("✕");
+        closeBtn.setTextColor(Color.WHITE);
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        closeBtn.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        closeBtn.setLayoutParams(closeLp);
+        closeBtn.setPadding(0, 0, 0, 0);
+        row1.addView(closeBtn);
+
+        final EditText searchInput = new EditText(this);
+        searchInput.setText(initQ);
+        searchInput.setHint("Tên SP hoặc mã vạch…");
+        searchInput.setSingleLine(true);
+        searchInput.setTextColor(Color.parseColor("#18202A"));
+        searchInput.setHintTextColor(Color.parseColor("#6B7480"));
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        searchInput.setPadding(dp(10), dp(6), dp(10), dp(6));
+        searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(Color.WHITE);
+        inputBg.setCornerRadius(dp(8));
+        searchInput.setBackground(inputBg);
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        inputLp.setMargins(dp(4), 0, dp(6), 0);
+        searchInput.setLayoutParams(inputLp);
+        row1.addView(searchInput);
+
+        Button goBtn = new Button(this);
+        goBtn.setText("Tìm");
+        goBtn.setAllCaps(false);
+        goBtn.setTextColor(Color.parseColor("#0A8048"));
+        goBtn.setTypeface(null, Typeface.BOLD);
+        goBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        GradientDrawable goBg = new GradientDrawable();
+        goBg.setColor(Color.WHITE);
+        goBg.setCornerRadius(dp(8));
+        goBtn.setBackground(goBg);
+        goBtn.setPadding(dp(12), 0, dp(12), 0);
+        goBtn.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)));
+        row1.addView(goBtn);
+
+        topBar.addView(row1, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Mode switch row: Bách Hóa Xanh | Google BHX
+        LinearLayout row2 = new LinearLayout(this);
+        row2.setOrientation(LinearLayout.HORIZONTAL);
+        row2.setPadding(dp(4), dp(6), dp(4), 0);
+
+        final Button bhxTab = new Button(this);
+        bhxTab.setText("Bách Hóa Xanh");
+        bhxTab.setAllCaps(false);
+        bhxTab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        bhxTab.setPadding(dp(8), 0, dp(8), 0);
+        LinearLayout.LayoutParams tabLp1 = new LinearLayout.LayoutParams(0, dp(34), 1f);
+        tabLp1.setMargins(0, 0, dp(4), 0);
+        bhxTab.setLayoutParams(tabLp1);
+
+        final Button ggTab = new Button(this);
+        ggTab.setText("Google BHX (mã vạch)");
+        ggTab.setAllCaps(false);
+        ggTab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        ggTab.setPadding(dp(8), 0, dp(8), 0);
+        LinearLayout.LayoutParams tabLp2 = new LinearLayout.LayoutParams(0, dp(34), 1f);
+        tabLp2.setMargins(dp(4), 0, 0, 0);
+        ggTab.setLayoutParams(tabLp2);
+
+        row2.addView(bhxTab);
+        row2.addView(ggTab);
+        topBar.addView(row2, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        root.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Center WebView + ProgressBar
+        FrameLayout webWrap = new FrameLayout(this);
+        final WebView lookupWeb = new WebView(this);
+        WebSettings ws = lookupWeb.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setUseWideViewPort(true);
+        webWrap.addView(lookupWeb, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        final ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setIndeterminate(true);
+        pb.setVisibility(View.GONE);
+        webWrap.addView(pb, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(4), Gravity.TOP));
+
+        root.addView(webWrap, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Bottom bar
+        LinearLayout botBar = new LinearLayout(this);
+        botBar.setOrientation(LinearLayout.VERTICAL);
+        botBar.setBackgroundColor(Color.parseColor("#F3F5F4"));
+        botBar.setPadding(dp(12), dp(8), dp(12), dp(10));
+
+        TextView tip = new TextView(this);
+        tip.setText("Mở đúng sản phẩm trên trang (hoặc ngay trang kết quả), rồi bấm nút bên dưới:");
+        tip.setTextColor(Color.parseColor("#4A535E"));
+        tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tip.setPadding(0, 0, 0, dp(6));
+        botBar.addView(tip);
+
+        Button pickBtn = new Button(this);
+        pickBtn.setText("✓ Lấy Tên & Giá trên trang này");
+        pickBtn.setAllCaps(false);
+        pickBtn.setTextColor(Color.WHITE);
+        pickBtn.setTypeface(null, Typeface.BOLD);
+        pickBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        GradientDrawable pickBg = new GradientDrawable();
+        pickBg.setColor(Color.parseColor("#0A8048"));
+        pickBg.setCornerRadius(dp(10));
+        pickBtn.setBackground(pickBg);
+        botBar.addView(pickBtn, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+
+        root.addView(botBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dialog.setContentView(root);
+
+        final Runnable styleTabs = () -> {
+            GradientDrawable onBg = new GradientDrawable();
+            onBg.setColor(Color.WHITE);
+            onBg.setCornerRadius(dp(8));
+            GradientDrawable offBg = new GradientDrawable();
+            offBg.setColor(Color.parseColor("#086A3B"));
+            offBg.setCornerRadius(dp(8));
+            if (useGoogle[0]) {
+                ggTab.setBackground(onBg);
+                ggTab.setTextColor(Color.parseColor("#0A8048"));
+                ggTab.setTypeface(null, Typeface.BOLD);
+                bhxTab.setBackground(offBg);
+                bhxTab.setTextColor(Color.WHITE);
+                bhxTab.setTypeface(null, Typeface.NORMAL);
+            } else {
+                bhxTab.setBackground(onBg);
+                bhxTab.setTextColor(Color.parseColor("#0A8048"));
+                bhxTab.setTypeface(null, Typeface.BOLD);
+                ggTab.setBackground(offBg);
+                ggTab.setTextColor(Color.WHITE);
+                ggTab.setTypeface(null, Typeface.NORMAL);
+            }
+        };
+
+        final Runnable runSearch = () -> {
+            String q = searchInput.getText().toString().trim();
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+            if (q.isEmpty()) {
+                lookupWeb.loadUrl("https://www.bachhoaxanh.com/");
+                return;
+            }
+            if (useGoogle[0]) {
+                lookupWeb.loadUrl("https://www.google.com/search?q=" + Uri.encode("site:bachhoaxanh.com " + q));
+            } else {
+                lookupWeb.loadUrl("https://www.bachhoaxanh.com/tim-kiem?key=" + Uri.encode(q));
+            }
+        };
+
+        lookupWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return true;
+                String low = url.toLowerCase();
+                return !(low.startsWith("http://") || low.startsWith("https://"));
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (Build.VERSION.SDK_INT >= 21 && request != null && request.getUrl() != null) {
+                    String s = request.getUrl().getScheme();
+                    return s == null || !(s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"));
+                }
+                return false;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pb.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pb.setVisibility(View.GONE);
+            }
+        });
+
+        lookupWeb.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                pb.setVisibility(newProgress < 100 ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+        goBtn.setOnClickListener(v -> runSearch.run());
+        searchInput.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                runSearch.run();
+                return true;
+            }
+            return false;
+        });
+        bhxTab.setOnClickListener(v -> {
+            useGoogle[0] = false;
+            styleTabs.run();
+            runSearch.run();
+        });
+        ggTab.setOnClickListener(v -> {
+            useGoogle[0] = true;
+            styleTabs.run();
+            runSearch.run();
+        });
+
+        pickBtn.setOnClickListener(v -> lookupWeb.evaluateJavascript(EXTRACT_PRODUCT_JS, result -> {
+            try {
+                if (result == null || "null".equals(result)) {
+                    Toast.makeText(MainActivity.this,
+                            "Chưa thấy giá trên trang này. Anh bấm vào sản phẩm để mở chi tiết rồi bấm lại nhé.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String unquoted = new JSONObject("{\"r\":" + result + "}").getString("r");
+                final JSONArray arr = new JSONArray(unquoted);
+                if (arr.length() == 0) {
+                    Toast.makeText(MainActivity.this,
+                            "Chưa thấy giá trên trang này. Anh bấm vào sản phẩm để mở chi tiết rồi bấm lại nhé.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (arr.length() == 1) {
+                    JSONObject item = arr.getJSONObject(0);
+                    JSONObject resp = new JSONObject();
+                    resp.put("ok", true);
+                    resp.put("item", item);
+                    replied[0] = true;
+                    replyJson(id, resp);
+                    dialog.dismiss();
+                    return;
+                }
+                String[] labels = new String[arr.length()];
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject it = arr.getJSONObject(i);
+                    long p = it.optLong("price", 0);
+                    long op = it.optLong("oprice", 0);
+                    String nm = it.optString("name", "");
+                    if (nm.length() > 60) nm = nm.substring(0, 60) + "…";
+                    labels[i] = nm + "\n" + formatVnd(p) + (op > p ? "  (gốc " + formatVnd(op) + ")" : "");
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Chọn sản phẩm để lấy giá")
+                        .setItems(labels, (d, which) -> {
+                            try {
+                                JSONObject resp = new JSONObject();
+                                resp.put("ok", true);
+                                resp.put("item", arr.getJSONObject(which));
+                                replied[0] = true;
+                                replyJson(id, resp);
+                                dialog.dismiss();
+                            } catch (Exception e) {
+                                Toast.makeText(MainActivity.this, "Lỗi chọn sản phẩm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton("Đóng", null)
+                        .show();
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this,
+                        "Không đọc được giá trên trang: " + e.getMessage(),
+                        Toast.LENGTH_SHORT).show();
+            }
+        }));
+
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                if (lookupWeb.canGoBack()) lookupWeb.goBack();
+                else dialog.dismiss();
+                return true;
+            }
+            return false;
+        });
+
+        dialog.setOnDismissListener(d -> {
+            if (!replied[0]) {
+                replied[0] = true;
+                replyError(id, "cancel");
+            }
+            try {
+                lookupWeb.stopLoading();
+                lookupWeb.loadUrl("about:blank");
+                lookupWeb.destroy();
+            } catch (Exception ignored) { }
+        });
+
+        styleTabs.run();
+        dialog.show();
+        runSearch.run();
+    }
+
     private static String errText(Exception e) {
         if (e instanceof SocketTimeoutException) return "hết thời gian chờ (máy in không phản hồi)";
         if (e instanceof NoRouteToHostException) return "không tìm thấy máy in trong mạng (điện thoại chưa vào wifi siêu thị?)";
@@ -547,6 +950,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ocrGallery(final int id) {
             runOnUiThread(() -> startOcrGallery(id));
+        }
+
+        @JavascriptInterface
+        public void lookupProduct(final int id, final String query) {
+            runOnUiThread(() -> showProductLookupDialog(id, query));
         }
 
         @JavascriptInterface
