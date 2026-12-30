@@ -4,8 +4,10 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -39,6 +41,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -98,12 +101,23 @@ public class MainActivity extends Activity {
     private static final int REQ_OCR_GAL = 1003;
     private static final int REQ_CAM_PERM = 1004;
 
+    private static final String PREF_OCR = "temgia_ocr_state";
+    private static final String KEY_PENDING_ACTIVE = "pending_ocr_active";
+    private static final String KEY_PENDING_FILE = "pending_ocr_file";
+
     private int pendingOcrId = -1;
     private File ocrPhotoFile = null;
+    private volatile boolean webPageReady = false;
+    private volatile String pendingOcrPayload = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            pendingOcrId = savedInstanceState.getInt("pendingOcrId", -1);
+            String savedPath = savedInstanceState.getString("ocrPhotoPath", null);
+            if (savedPath != null && !savedPath.isEmpty()) ocrPhotoFile = new File(savedPath);
+        }
         if (Build.VERSION.SDK_INT >= 21) {
             Window w = getWindow();
             w.setStatusBarColor(Color.parseColor("#0A8048"));
@@ -114,7 +128,13 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                webPageReady = true;
+                flushPendingOcr();
+            }
+        });
         // Cho phép bấm nút chọn file (nạp file khuyến mãi .xlsx hoặc ảnh)
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -140,6 +160,45 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("pendingOcrId", pendingOcrId);
+        if (ocrPhotoFile != null) outState.putString("ocrPhotoPath", ocrPhotoFile.getAbsolutePath());
+    }
+
+    private SharedPreferences ocrPrefs() {
+        return getSharedPreferences(PREF_OCR, MODE_PRIVATE);
+    }
+
+    private void savePendingOcrPref(boolean active, String path) {
+        SharedPreferences.Editor ed = ocrPrefs().edit().putBoolean(KEY_PENDING_ACTIVE, active);
+        if (path != null) ed.putString(KEY_PENDING_FILE, path);
+        else ed.remove(KEY_PENDING_FILE);
+        ed.apply();
+    }
+
+    private boolean isPendingOcrPref() {
+        return ocrPrefs().getBoolean(KEY_PENDING_ACTIVE, false);
+    }
+
+    private String getPendingOcrFilePref() {
+        return ocrPrefs().getString(KEY_PENDING_FILE, null);
+    }
+
+    private void deliverPendingOcr(final JSONObject o) {
+        pendingOcrPayload = o.toString();
+        runOnUiThread(this::flushPendingOcr);
+    }
+
+    private void flushPendingOcr() {
+        final String payload = pendingOcrPayload;
+        if (payload == null || !webPageReady || web == null) return;
+        pendingOcrPayload = null;
+        final String quoted = JSONObject.quote(payload);
+        web.post(() -> web.evaluateJavascript("window.__onPendingOcr && window.__onPendingOcr(" + quoted + ")", null));
+    }
+
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         if (requestCode == REQ_CAM_PERM) {
             int id = pendingOcrId;
@@ -147,6 +206,7 @@ public class MainActivity extends Activity {
                 if (id > 0) launchOcrCamera(id);
             } else {
                 pendingOcrId = -1;
+                savePendingOcrPref(false, null);
                 if (id > 0) replyError(id, "Chưa cấp quyền camera để chụp tem.");
             }
             return;
@@ -163,26 +223,34 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQ_OCR_CAM) {
             final int id = pendingOcrId;
+            final boolean wasPref = isPendingOcrPref();
+            final String savedPath = getPendingOcrFilePref();
             pendingOcrId = -1;
-            if (id <= 0) return;
-            if (resultCode != RESULT_OK || ocrPhotoFile == null || !ocrPhotoFile.exists()) {
-                replyError(id, "cancel");
+            savePendingOcrPref(false, null);
+            if (id <= 0 && !wasPref) return;
+            final int targetId = id > 0 ? id : -1;
+            final File f = ocrPhotoFile != null ? ocrPhotoFile
+                    : (savedPath != null ? new File(savedPath) : new File(getCacheDir(), "ocr_capture.jpg"));
+            if (resultCode != RESULT_OK || !f.exists()) {
+                replyError(targetId, "cancel");
                 return;
             }
-            final File f = ocrPhotoFile;
-            new Thread(() -> processOcrFile(id, f)).start();
+            new Thread(() -> processOcrFile(targetId, f)).start();
             return;
         }
         if (requestCode == REQ_OCR_GAL) {
             final int id = pendingOcrId;
+            final boolean wasPref = isPendingOcrPref();
             pendingOcrId = -1;
-            if (id <= 0) return;
+            savePendingOcrPref(false, null);
+            if (id <= 0 && !wasPref) return;
+            final int targetId = id > 0 ? id : -1;
             if (resultCode != RESULT_OK || data == null || data.getData() == null) {
-                replyError(id, "cancel");
+                replyError(targetId, "cancel");
                 return;
             }
             final Uri uri = data.getData();
-            new Thread(() -> processOcrUri(id, uri)).start();
+            new Thread(() -> processOcrUri(targetId, uri)).start();
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -207,6 +275,10 @@ public class MainActivity extends Activity {
     }
 
     private void replyJson(final int id, final JSONObject o) {
+        if (id <= 0) {
+            deliverPendingOcr(o);
+            return;
+        }
         final String json = JSONObject.quote(o.toString());
         web.post(() -> web.evaluateJavascript("window.__printCb && window.__printCb(" + id + "," + json + ")", null));
     }
@@ -264,13 +336,19 @@ public class MainActivity extends Activity {
         try {
             pendingOcrId = id;
             ocrPhotoFile = new File(getCacheDir(), "ocr_capture.jpg");
+            if (ocrPhotoFile.exists()) {
+                try { ocrPhotoFile.delete(); } catch (Exception ignored) { }
+            }
+            savePendingOcrPref(true, ocrPhotoFile.getAbsolutePath());
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", ocrPhotoFile);
             Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             i.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+            if (Build.VERSION.SDK_INT >= 16) i.setClipData(ClipData.newRawUri("", uri));
             i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(i, REQ_OCR_CAM);
         } catch (Exception e) {
             pendingOcrId = -1;
+            savePendingOcrPref(false, null);
             replyError(id, "Không mở được camera: " + e.getMessage());
         }
     }
@@ -278,12 +356,14 @@ public class MainActivity extends Activity {
     private void startOcrGallery(final int id) {
         try {
             pendingOcrId = id;
+            savePendingOcrPref(true, null);
             Intent i = new Intent(Intent.ACTION_GET_CONTENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("image/*");
             startActivityForResult(Intent.createChooser(i, "Chọn ảnh tem giá"), REQ_OCR_GAL);
         } catch (Exception e) {
             pendingOcrId = -1;
+            savePendingOcrPref(false, null);
             replyError(id, "Không mở được thư viện ảnh: " + e.getMessage());
         }
     }
@@ -566,29 +646,74 @@ public class MainActivity extends Activity {
             + "var unitMap=[['loc','Lốc'],['goi','Gói'],['chai','Chai'],['hop','Hộp'],['lon','Lon'],['tui','Túi'],['bich','Bịch'],['hu','Hũ'],['ly','Ly'],['to','Tô'],['cay','Cây'],['kg','Kg'],['vi','Vỉ'],['thung','Thùng']];"
             + "var fold=function(s){return String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase();};"
             + "var inferUnit=function(str){var f=fold(str);"
-            + "for(var i=0;i<unitMap.length;i++){var k=unitMap[i][0];if(new RegExp('/\\\\s*'+k+'\\\\b','i').test(f))return unitMap[i][1];}"
+            + "for(var i=0;i<unitMap.length;i++){var k=unitMap[i][0];if(new RegExp('/\\\\s*(?:\\\\d+\\\\s*)?'+k+'\\\\b','i').test(f))return unitMap[i][1];}"
             + "for(var i=0;i<unitMap.length;i++){var k=unitMap[i][0];if(k!=='thung'&&new RegExp('\\\\b'+k+'\\\\b','i').test(f))return unitMap[i][1];}"
             + "return '';};"
             + "var parseNum=function(s){return parseInt(String(s||'').replace(/[^\\d]/g,''),10)||0;};"
-            + "var isStrike=function(el){var cur=el;for(var d=0;cur&&d<4;d++,cur=cur.parentElement){var tn=(cur.tagName||'').toUpperCase();if(tn==='S'||tn==='DEL'||tn==='STRIKE')return true;try{var cs=window.getComputedStyle(cur);if(cs&&cs.textDecorationLine&&cs.textDecorationLine.indexOf('line-through')>=0)return true;}catch(e){}}return false;};"
-            + "var extractPrices=function(root){var norm=[],old=[],unit='';var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null,false);var node;var re=/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)(?:\\s*\\/\\s*([a-zA-Zà-ỹÀ-Ỹ]{1,6}))?/gi;var cnt=0;"
-            + "while((node=walker.nextNode())&&cnt<200){cnt++;var tx=node.nodeValue||'';if(tx.length>120)continue;var pe=node.parentElement;if(!pe)continue;var tn=(pe.tagName||'').toUpperCase();if(tn==='SCRIPT'||tn==='STYLE'||tn==='NOSCRIPT')continue;var m;re.lastIndex=0;while((m=re.exec(tx))!==null){var v=parseNum(m[1]);if(v<1000||v>50000000)continue;if(isStrike(pe))old.push(v);else{norm.push(v);if(!unit&&m[2])unit=inferUnit('/'+m[2]);}}}"
+            + "var stripParen=function(s){return String(s||'').replace(/\\([^)]*\\)/g,' ');};"
+            + "var parsePriceFirst=function(s){var t=stripParen(s);var m=t.match(/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)/i);if(!m)return 0;var v=parseNum(m[1]);return(v>=1000&&v<=50000000)?v:0;};"
+            + "var parsePriceUnit=function(s){var t=stripParen(s);var m=t.match(/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)(?:\\s*\\/\\s*([^\\n\\r()]{1,24}))?/i);if(!m)return{price:0,unit:''};var v=parseNum(m[1]);if(v<1000||v>50000000)return{price:0,unit:''};return{price:v,unit:m[2]?inferUnit('/'+m[2]):''};};"
+            + "var isHiddenEl=function(el){return !!(el&&el.closest&&el.closest('[hidden]'));};"
+            + "var isStrike=function(el){var cur=el;for(var d=0;cur&&d<4;d++,cur=cur.parentElement){var tn=(cur.tagName||'').toUpperCase();if(tn==='S'||tn==='DEL'||tn==='STRIKE')return true;if(cur.className&&String(cur.className).indexOf('line-through')>=0)return true;try{var cs=window.getComputedStyle(cur);if(cs&&cs.textDecorationLine&&cs.textDecorationLine.indexOf('line-through')>=0)return true;}catch(e){}}return false;};"
+            + "var hasSamePriceChild=function(el,txt){var ch=el.children||[];for(var i=0;i<ch.length;i++){if(String(ch[i].textContent||'').replace(/\\s+/g,' ').trim()===txt)return true;}return false;};"
+            + "var extractElemPrices=function(root){var norm=[],old=[],unit='';if(!root||!root.querySelectorAll)return{norm:norm,old:old,unit:unit};"
+            + "var els=root.querySelectorAll('div,span,p,strong,b,s,del,li,a');"
+            + "var re=/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)(?:\\s*\\/\\s*([^\\n\\r()]{1,24}))?/gi;"
+            + "for(var i=0;i<els.length&&i<1500;i++){var el=els[i];var tn=(el.tagName||'').toUpperCase();if(tn==='SCRIPT'||tn==='STYLE'||tn==='NOSCRIPT'||tn==='SVG')continue;if(isHiddenEl(el))continue;"
+            + "var tx=String(el.textContent||'').replace(/\\s+/g,' ').trim();if(!tx||tx.length>55)continue;if(tx.charAt(0)==='('&&tx.charAt(tx.length-1)===')')continue;if(hasSamePriceChild(el,tx))continue;"
+            + "var m;re.lastIndex=0;while((m=re.exec(tx))!==null){var v=parseNum(m[1]);if(v<1000||v>50000000)continue;if(isStrike(el))old.push(v);else{norm.push(v);if(!unit&&m[2])unit=inferUnit('/'+m[2]);}}}"
             + "return{norm:norm,old:old,unit:unit};};"
             + "var sel='';try{sel=String(window.getSelection()||'').trim();}catch(e){}"
-            + "if(sel){var sp=sel.match(/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)/i);if(sp){var pv=parseNum(sp[1]);var nm=cleanName(sel.replace(sp[0],''));if(pv>=1000)return JSON.stringify([{name:nm,price:pv,oprice:0,unit:inferUnit(sel),km:''}]);}}"
+            + "if(sel){var sp=parsePriceUnit(sel);if(sp.price>=1000){var nm0=cleanName(sel.replace(/(\\d{1,3}(?:\\.\\d{3})+)\\s*(?:đ|₫)/i,''));return JSON.stringify([{name:nm0.toUpperCase(),price:sp.price,oprice:0,unit:sp.unit||inferUnit(sel),km:'',cprice:0,cqty:0,code:''}]);}}"
             + "var out=[],seen={};"
-            + "var pushItem=function(name,price,oprice,unit,km){name=cleanName(name);if(!name||name.length<4||price<1000)return;var key=fold(name).slice(0,50)+'|'+price;if(seen[key])return;seen[key]=1;if(oprice<=price)oprice=0;if(!unit)unit=inferUnit(name);out.push({name:name.toUpperCase(),price:price,oprice:oprice,unit:unit,km:km||''});};"
-            + "var h1=document.querySelector('h1');var h1t=h1?cleanName(h1.innerText||h1.textContent):'';"
+            + "var pushItem=function(name,price,oprice,unit,km,cprice,cqty,code){name=cleanName(name);if(!name||name.length<4||price<1000)return;var key=fold(name).slice(0,55)+'|'+price;if(seen[key])return;seen[key]=1;if(!oprice||oprice<=price)oprice=0;if(!unit)unit=inferUnit(name);out.push({name:name.toUpperCase(),price:price,oprice:oprice,unit:unit||'',km:cleanName(km||'').toUpperCase(),cprice:cprice||0,cqty:cqty||0,code:String(code||'').trim()});};"
+            + "var mains=document.querySelectorAll('main');var visMain=null;for(var mi=0;mi<mains.length;mi++){var mn=mains[mi];if(!mn.hasAttribute('hidden')&&mn.offsetParent!==null){visMain=mn;break;}}if(!visMain){for(var mj=0;mj<mains.length;mj++){if(!mains[mj].hasAttribute('hidden')){visMain=mains[mj];break;}}}if(!visMain)visMain=document.body;"
+            + "var h1=null;var h1s=visMain.querySelectorAll('h1');for(var hi=0;hi<h1s.length;hi++){if(!isHiddenEl(h1s[hi])){h1=h1s[hi];break;}}if(!h1)h1=document.querySelector('h1');"
+            + "var h1t=h1?cleanName(h1.innerText||h1.textContent):'';"
             + "var isDetail=h1&&h1t.length>=5&&!/tim\\s*kiem|ket\\s*qua|bach\\s*hoa\\s*xanh$/i.test(fold(h1t));"
-            + "if(isDetail){var root=h1.closest('main,article,[class*=\"detail\"],[class*=\"product\"]')||h1.parentElement.parentElement||document.body;var pr=extractPrices(root);if(!pr.norm.length)pr=extractPrices(document.body);if(pr.norm.length){var p0=pr.norm[0];var o0=pr.old.filter(function(x){return x>p0;})[0]||0;if(!o0&&pr.norm.length>1){var hi=pr.norm.filter(function(x){return x>p0&&x<=p0*3;})[0];if(hi)o0=hi;}pushItem(h1t,p0,o0,pr.unit,'');}}"
-            + "var cards=document.querySelectorAll('a[href],div[class*=\"product\"],div[class*=\"item\"],div.g,div.MjjYud,article');"
-            + "for(var i=0;i<cards.length&&out.length<15;i++){var el=cards[i];var txt=(el.innerText||'').trim();if(txt.length<10||txt.length>500)continue;if(!/\\d{1,3}(?:\\.\\d{3})+\\s*(?:đ|₫)/.test(txt))continue;"
-            + "var titleEl=el.querySelector('h3,h2,h4,[class*=\"name\"],[class*=\"title\"]');var rawName='';"
-            + "if(titleEl)rawName=titleEl.innerText||titleEl.textContent||'';"
-            + "else if(el.tagName==='A'&&el.getAttribute('title'))rawName=el.getAttribute('title');"
-            + "else{var ls=txt.split('\\n').map(function(z){return z.trim();}).filter(function(z){return z.length>=6&&!/^[\\d.,\\sđ₫/%-]+$/i.test(z)&&!/mua ngay|them vao|xem them|giam gia/i.test(fold(z));});rawName=ls[0]||'';}"
-            + "var name=cleanName(rawName);if(!name||name.length<5)continue;if(location.hostname.indexOf('google.')>=0&&txt.toLowerCase().indexOf('bachhoaxanh')<0&&el.innerHTML.indexOf('bachhoaxanh')<0)continue;"
-            + "var pr2=extractPrices(el);if(!pr2.norm.length)continue;var p1=pr2.norm[0];var o1=pr2.old.filter(function(x){return x>p1;})[0]||0;pushItem(name,p1,o1,pr2.unit,'');}"
+            + "if(isDetail){"
+            + "var ldName='',ldLow=0,ldHigh=0,ldSku='';"
+            + "var lds=document.querySelectorAll('script[type=\"application/ld+json\"]');"
+            + "for(var li=0;li<lds.length;li++){try{var jd=JSON.parse(lds[li].textContent||'{}');if(jd&&jd['@type']==='Product'){ldName=jd.name||'';ldSku=String(jd.sku||jd.gtin13||jd.gtin||'');var of=jd.offers;if(of){var lo=parseFloat(of.lowPrice||of.price||0)||0;var hi=parseFloat(of.highPrice||of.price||0)||0;if(lo>=1000)ldLow=Math.round(lo);if(hi>=1000)ldHigh=Math.round(hi);}}}catch(e){}}"
+            + "var dPrice=0,dOld=0,dUnit='',dCprice=0,dCqty=0,dKm='',dCode='';"
+            + "var slides=visMain.querySelectorAll('.swiper-list-cate-search .swiper-slide');"
+            + "var tiles=[];"
+            + "for(var si=0;si<slides.length;si++){var sl=slides[si];if(isHiddenEl(sl))continue;var img=sl.querySelector('img');var alt=img?(img.getAttribute('alt')||''):'';"
+            + "var isSel=!!(sl.querySelector('.icon__radio_selected')||sl.querySelector('[class*=\"radio_selected\"]'));"
+            + "var stEl=sl.querySelector('.line-through,s,del');var sOld=stEl?parsePriceFirst(stEl.textContent):0;"
+            + "var boldEl=sl.querySelector('.font-bold');var sCur=boldEl?parsePriceFirst(boldEl.textContent):0;"
+            + "if(!sCur){var ep=extractElemPrices(sl);if(ep.norm.length)sCur=ep.norm[0];if(!sOld&&ep.old.length)sOld=ep.old[0];}"
+            + "if(sCur>=1000)tiles.push({alt:alt,isSel:isSel,curP:sCur,oldP:sOld,isThung:/\\bthung\\b/.test(fold(alt))});}"
+            + "if(tiles.length){var chosen=tiles.find(function(t){return t.isSel;})||tiles[0];dPrice=chosen.curP;dOld=chosen.oldP>dPrice?chosen.oldP:0;dUnit=chosen.isThung?'Thùng':(inferUnit('/'+chosen.alt)||inferUnit(chosen.alt)||inferUnit(h1t));"
+            + "if(!chosen.isThung){var thTile=tiles.find(function(t){return t.isThung;});if(thTile){dCprice=thTile.curP;var qm=fold(thTile.alt).match(/\\bthung(?:\\s+[a-z])?\\s+(\\d{1,3})\\b/);if(qm)dCqty=parseInt(qm[1],10)||0;}}}"
+            + "var buyRoot=h1.parentElement;"
+            + "for(var bi=0;bi<5&&buyRoot&&buyRoot.tagName!=='BODY'&&buyRoot.tagName!=='MAIN';bi++){var bt=buyRoot.textContent||'';if(/\\d{1,3}\\.\\d{3}\\s*(?:đ|₫)/.test(bt)&&!buyRoot.querySelector('.box_product'))break;buyRoot=buyRoot.parentElement;}"
+            + "if(!buyRoot||buyRoot.tagName==='BODY')buyRoot=visMain;"
+            + "if(!dPrice){var pr=extractElemPrices(buyRoot);if(pr.norm.length){dPrice=pr.norm[0];dOld=pr.old.filter(function(x){return x>dPrice;})[0]||0;dUnit=pr.unit||inferUnit(h1t);}}"
+            + "if(!dPrice&&ldLow){dPrice=ldLow;dOld=ldHigh>ldLow?ldHigh:0;dUnit=inferUnit(ldName||h1t);}"
+            + "var promoBox=null;var fires=visMain.querySelectorAll('i.icon-fire');"
+            + "for(var fi=0;fi<fires.length;fi++){var pNode=fires[fi].parentElement;if(pNode&&pNode.parentElement){var cand=pNode.parentElement;var cf=fold(cand.textContent||'');if(cf.indexOf('mua kem')<0&&!cand.querySelector('.box_product')){promoBox=cand;break;}}}"
+            + "if(!promoBox){var hdrs=visMain.querySelectorAll('div,h2,h3,h4,p,span');for(var pi=0;pi<hdrs.length;pi++){var he=hdrs[pi];if(isHiddenEl(he))continue;var ht=cleanName(he.textContent);if(ht.length<8||ht.length>32)continue;var hf=fold(ht);if((/uu\\s*dai\\s*dac\\s*biet/.test(hf)||/^khuyen\\s*mai$/.test(hf))&&he.parentElement&&!he.parentElement.querySelector('.box_product')){promoBox=he.parentElement;break;}}}"
+            + "if(promoBox){var pLines=[],pSeen={};var pls=promoBox.querySelectorAll('span,li,p,div');for(var qi=0;qi<pls.length&&pLines.length<2;qi++){var pe=pls[qi];if(isHiddenEl(pe))continue;var pt=cleanName(pe.textContent);if(pt.length<6||pt.length>140)continue;if(hasSamePriceChild(pe,pt))continue;var pf=fold(pt);if(/uu\\s*dai\\s*dac\\s*biet|mua\\s*kem|^khuyen\\s*mai$|^mua$|^xem\\s*them$|^dong$/.test(pf))continue;if(pSeen[pf])continue;pSeen[pf]=1;pLines.push(pt);}if(pLines.length)dKm=pLines.join(' ');}"
+            + "if(!dKm&&buyRoot&&!buyRoot.querySelector('.box_product')){var oel=buyRoot.querySelector('[class*=\"FF7B01\"],[class*=\"ff7b01\"]');if(oel){var ot=cleanName(oel.textContent);if(ot.length>=6&&ot.length<=120)dKm=ot;}}"
+            + "if(/^\\d{8,14}$/.test(ldSku))dCode=ldSku;"
+            + "else if(buyRoot){var pcEl=buyRoot.getAttribute&&buyRoot.getAttribute('product-code')?buyRoot:null;if(!pcEl){var pcs=buyRoot.querySelectorAll('[product-code]');for(var ci=0;ci<pcs.length;ci++){if(!pcs[ci].closest('.box_product')){pcEl=pcs[ci];break;}}}if(pcEl)dCode=pcEl.getAttribute('product-code')||'';}"
+            + "if(dPrice>=1000)pushItem(h1t||ldName,dPrice,dOld,dUnit,dKm,dCprice,dCqty,dCode);"
+            + "}"
+            + "var cards=visMain.querySelectorAll('.box_product');"
+            + "for(var i=0;i<cards.length&&out.length<15;i++){var c=cards[i];if(isHiddenEl(c))continue;var vi=null;try{var rawVi=c.getAttribute('data-view-item');if(rawVi)vi=JSON.parse(rawVi);}catch(e){}"
+            + "var cCode=c.getAttribute('product-code')||'';if(!cCode){var ce=c.querySelector('[product-code]');if(ce)cCode=ce.getAttribute('product-code')||'';}"
+            + "var nEl=c.querySelector('h3.product_name,h3,a[title]');var cName=(nEl?(nEl.textContent||nEl.getAttribute('title')||''):'')||(vi&&vi.item_name?vi.item_name:'');"
+            + "var pEl=c.querySelector('.product_price');var pu=pEl?parsePriceUnit(pEl.textContent):{price:0,unit:''};var cPrice=pu.price||(vi&&vi.price?parseInt(vi.price,10)||0:0);"
+            + "var cSt=c.querySelector('.line-through,s,del');var cOld=cSt?parsePriceFirst(cSt.textContent):0;"
+            + "var cKmEl=c.querySelector('[class*=\"FF7B01\"],[class*=\"ff7b01\"]');var cKm=cKmEl?cleanName(cKmEl.textContent):'';"
+            + "if(cPrice>=1000)pushItem(cName,cPrice,cOld,pu.unit||inferUnit(cName),cKm,0,0,cCode);}"
+            + "if(!out.length){var gCards=document.querySelectorAll('div.g,div.MjjYud,article,a[href]');"
+            + "for(var gi=0;gi<gCards.length&&out.length<15;gi++){var gc=gCards[gi];if(isHiddenEl(gc))continue;var gt=(gc.innerText||gc.textContent||'').trim();if(gt.length<10||gt.length>600)continue;if(!/\\d{1,3}(?:\\.\\d{3})+\\s*(?:đ|₫)/.test(gt))continue;"
+            + "if(location.hostname.indexOf('google.')>=0&&gt.toLowerCase().indexOf('bachhoaxanh')<0&&(gc.innerHTML||'').indexOf('bachhoaxanh')<0)continue;"
+            + "var tEl=gc.querySelector('h3,h2,h4,[class*=\"name\"],[class*=\"title\"]');var rNm=tEl?(tEl.textContent||''):(gc.getAttribute('title')||'');"
+            + "if(!rNm){var ls=gt.split('\\n').map(function(z){return z.trim();}).filter(function(z){return z.length>=6&&!/^[\\d.,\\sđ₫/%-]+$/i.test(z)&&!/mua ngay|them vao|xem them|giam gia/i.test(fold(z));});rNm=ls[0]||'';}"
+            + "var gp=extractElemPrices(gc);if(!gp.norm.length)continue;var gp0=gp.norm[0];var go0=gp.old.filter(function(x){return x>gp0;})[0]||0;pushItem(rNm,gp0,go0,gp.unit,'',0,0,'');}}"
             + "return JSON.stringify(out.slice(0,15));"
             + "}catch(e){return JSON.stringify([]);}})();";
 
@@ -706,6 +831,17 @@ public class MainActivity extends Activity {
         ws.setDatabaseEnabled(true);
         ws.setLoadWithOverviewMode(true);
         ws.setUseWideViewPort(true);
+        if (Build.VERSION.SDK_INT >= 21) {
+            ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        }
+        String ua = ws.getUserAgentString();
+        if (ua != null) ws.setUserAgentString(ua.replace("; wv", ""));
+        try {
+            CookieManager.getInstance().setAcceptCookie(true);
+            if (Build.VERSION.SDK_INT >= 21) {
+                CookieManager.getInstance().setAcceptThirdPartyCookies(lookupWeb, true);
+            }
+        } catch (Exception ignored) { }
         webWrap.addView(lookupWeb, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -875,9 +1011,12 @@ public class MainActivity extends Activity {
                     JSONObject it = arr.getJSONObject(i);
                     long p = it.optLong("price", 0);
                     long op = it.optLong("oprice", 0);
+                    long cp = it.optLong("cprice", 0);
+                    String km = it.optString("km", "").trim();
                     String nm = it.optString("name", "");
                     if (nm.length() > 60) nm = nm.substring(0, 60) + "…";
-                    labels[i] = nm + "\n" + formatVnd(p) + (op > p ? "  (gốc " + formatVnd(op) + ")" : "");
+                    if (km.length() > 50) km = km.substring(0, 50) + "…";
+                    labels[i] = nm + "\n" + formatVnd(p) + (op > p ? " (gốc " + formatVnd(op) + ")" : "") + (cp > 0 ? " · Thùng " + formatVnd(cp) : "") + (!km.isEmpty() ? "\nKM: " + km : "");
                 }
                 new AlertDialog.Builder(MainActivity.this)
                         .setTitle("Chọn sản phẩm để lấy giá")
@@ -950,6 +1089,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ocrGallery(final int id) {
             runOnUiThread(() -> startOcrGallery(id));
+        }
+
+        @JavascriptInterface
+        public void consumePendingOcr() {
+            runOnUiThread(() -> flushPendingOcr());
         }
 
         @JavascriptInterface

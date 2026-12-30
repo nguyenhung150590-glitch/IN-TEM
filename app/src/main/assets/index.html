@@ -140,6 +140,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--g);outline-offse
 .fr>input:focus,.fr>select:focus,.fr>textarea:focus{outline:2px solid var(--g);outline-offset:-2px}
 .fr.hl>span{background:var(--gl);color:var(--g2);font-weight:600}
 .fr.hl>input{background:#f7fcf9}
+.codewrap{display:flex;align-items:stretch}
+.codewrap input{flex:1;min-width:0;border:0;border-radius:0;min-height:44px;padding:10px 8px 10px 12px;font-size:14px;background:#fff}
+.codewrap .qbtn{border:0;border-left:1px solid var(--line);background:var(--gl);color:var(--g2);width:46px;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
+.codewrap .qbtn:active{background:var(--gl2)}
+.codewrap .qbtn .ic{width:20px;height:20px}
 .ckrow{display:flex;flex-wrap:wrap;gap:10px 18px}
 label.ck{display:flex;align-items:center;gap:8px;font-size:14px}
 label.ck input{width:22px;height:22px;min-height:0;accent-color:var(--g)}
@@ -301,7 +306,7 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
         <div class="fr hl"><span>Giá thùng (đồng)</span><input id="o-cprice" inputmode="numeric" placeholder="để trống nếu không có"></div>
         <div class="fr hl"><span>SL / thùng</span><input id="o-cqty" inputmode="numeric" placeholder="tự tính nếu có tiết kiệm"></div>
         <div class="fr"><span>Nội dung KM</span><textarea id="o-km" placeholder="vd MUA 2 TẶNG 1" style="min-height:48px"></textarea></div>
-        <div class="fr"><span>Mã SP / QR</span><input id="o-code" inputmode="numeric" placeholder="tự quét QR nếu có"></div>
+        <div class="fr"><span>Mã SP / QR</span><div class="codewrap"><input id="o-code" inputmode="numeric" placeholder="tự quét QR hoặc bấm quét"><button type="button" class="qbtn" id="o-scan" aria-label="Quét QR / mã vạch" title="Quét QR / mã vạch"><i class="ic" data-i="scan"></i></button></div></div>
         <div class="fr"><span>Vị trí kệ</span><input id="o-loc" placeholder="K37 M1 VT2 TB1"></div>
         <div class="fr"><span>Áp dụng từ ngày</span><input id="o-d1" type="date"></div>
         <div class="fr"><span>Đến ngày</span><input id="o-d2" type="date"></div>
@@ -419,7 +424,7 @@ body:not([data-ks="msg"]) .km-xx{display:none!important}
         <div class="fr only t-a4"><span>Nhãn góc trên trái (A4)</span><input id="a4badge" value="KHUYẾN MẠI"></div>
         <div class="fr only t-a4"><span>Dòng tiết kiệm (để trống = tự tính)</span><input id="a4save" placeholder="(Tiết kiệm: 26.000đ)"></div>
 
-        <div class="fr only t-thuong t-km"><span>Mã SP / nội dung mã QR</span><input id="code" inputmode="numeric" placeholder="1053047000343"></div>
+        <div class="fr only t-thuong t-km"><span>Mã SP / nội dung mã QR</span><div class="codewrap"><input id="code" inputmode="numeric" placeholder="1053047000343"><button type="button" class="qbtn" id="d-scan" aria-label="Quét QR / mã vạch" title="Quét QR / mã vạch"><i class="ic" data-i="scan"></i></button></div></div>
         <div class="fr only t-thuong t-km"><span>Dòng vị trí (kệ, mâm…)</span><input id="loc" placeholder="K37 M1 VT2 TB1"></div>
       </div>
 
@@ -2904,19 +2909,6 @@ function qrDraw(x, text, px, py, size) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(px + off + c * cell, py + off + r * cell, cell, cell);
   return true;
 }
-// Làm dày nét riêng cho số giá to để giống tem gốc (không làm nhòe mã QR/chữ nhỏ)
-function drawHeavyText(x, text, px, py, lw) {
-  if (lw > 0) {
-    x.save();
-    x.strokeStyle = '#000';
-    x.lineWidth = lw;
-    x.lineJoin = 'round';
-    x.miterLimit = 2;
-    x.strokeText(text, px, py);
-    x.restore();
-  }
-  x.fillText(text, px, py);
-}
 function priceParts(price, unit, noUnit) {
   const p = money(price), idx = p.indexOf('.');
   return {
@@ -2927,36 +2919,35 @@ function priceParts(price, unit, noUnit) {
 }
 function measurePriceGroup(x, parts, bs, ss, us, gap1, gap2) {
   font(x, bs, 700); const wb = x.measureText(parts.big).width;
-  font(x, ss, 700); const wm = parts.mid ? x.measureText(parts.mid).width : 0;
-  font(x, us, 600); const wt = x.measureText(parts.tail).width;
+  font(x, ss, 400); const wm = parts.mid ? x.measureText(parts.mid).width : 0;
+  font(x, us, 400); const wt = x.measureText(parts.tail).width;
   const total = wb + (wm ? gap1 + wm : 0) + gap2 + wt;
   return { wb, wm, wt, total };
 }
 function drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m) {
-  const lw = Math.max(2, +(bs * 0.026).toFixed(1));
   let cx = x0;
-  font(x, bs, 700); drawHeavyText(x, parts.big, cx, base, lw);
+  font(x, bs, 700); x.fillText(parts.big, cx, base);
   cx += m.wb;
   if (parts.mid) {
     cx += gap1;
-    font(x, ss, 700); drawHeavyText(x, parts.mid, cx, base, Math.max(0.6, +(ss * 0.015).toFixed(1)));
+    font(x, ss, 400); x.fillText(parts.mid, cx, base);
     cx += m.wm;
   }
   cx += gap2;
-  font(x, us, 600); x.fillText(parts.tail, cx, base);
+  font(x, us, 400); x.fillText(parts.tail, cx, base);
 }
-// Giá tách 3 phần kiểu tem gốc: "189" (rất to & đậm) + ".000" (vừa đậm) + "đ/Túi" (nhỏ gọn)
+// Giá tách 3 phần mảnh nét đúng tỷ lệ tem gốc (không strokeText vì escpos đã bold=1)
 function priceSplit(x, W, base, price, unit, bigSize, smallSize, noUnit) {
   const parts = priceParts(price, unit, noUnit);
-  let bs = bigSize, ss = Math.max(smallSize, Math.round(bs * 0.36)), us = Math.max(22, Math.round(ss * 0.72));
-  const gap1 = 4, gap2 = 3;
+  let bs = bigSize, ss = smallSize || Math.round(bs * 0.38), us = Math.max(20, Math.round(ss * 0.72));
+  const gap1 = 3, gap2 = 2;
   let m;
   for (;;) {
     m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
-    if (m.total <= W - 28 || bs <= 28) break;
+    if (m.total <= W - 30 || bs <= 24) break;
     bs -= 4;
-    ss = Math.max(24, Math.round(bs * 0.36));
-    us = Math.max(20, Math.round(ss * 0.72));
+    ss = Math.max(22, Math.round(ss * 0.96));
+    us = Math.max(18, Math.round(ss * 0.72));
   }
   const x0 = (W - m.total) / 2;
   drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m);
@@ -3001,13 +2992,13 @@ function autoK(quiet) {
 function star(x, W, H) { font(x, 22, 400); x.fillText('★', W - 34, H - 14); }
 function nowStr() { const d = new Date(); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
-// Tem thường 75×40 mm (chuẩn build 11 + số giá đậm)
+// Tem thường 75×40 mm (chuẩn build 11)
 function drawThuong(f, W) {
   const H = 40 * DPM, [c, x] = cv(W, H), price = num(f.price), unit = (f.unit || '').trim() || 'Gói';
   const save = caseSave(f), sub = subLine(f), hasCase = !!sub;
-  const L = save ? { pb: 168, big: 96, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
-    : hasCase ? { pb: 178, big: 108, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
-    : { pb: 196, big: 132, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
+  const L = save ? { pb: 168, big: 92, sm: 42, sv: 194, cs: 220, ny: 250, ns: 26, qy: 226, qs: 70 }
+    : hasCase ? { pb: 178, big: 104, sm: 46, cs: 208, ny: 246, ns: 27, qy: 222, qs: 74 }
+    : { pb: 196, big: 128, sm: 54, ny: 238, ns: 30, qy: 214, qs: 78 };
   if (price) priceSplit(x, W, L.pb, price, unit, L.big, L.sm);
   if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 24, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, L.sv); }
   if (hasCase) { fit(x, sub, save ? 24 : 26, W - 40, 400, FONT, 'italic'); center(x, sub, W, L.cs); }
@@ -3022,7 +3013,7 @@ function drawThuong(f, W) {
 function badge(x, bx, by, bw, bh, size, text) {
   x.beginPath(); const r = bh * 0.28;
   x.moveTo(bx + r, by); x.arcTo(bx + bw, by, bx + bw, by + bh, r); x.arcTo(bx + bw, by + bh, bx, by + bh, r); x.arcTo(bx, by + bh, bx, by, r); x.arcTo(bx, by, bx + bw, by, r); x.closePath(); x.fill();
-  font(x, size, 700); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.lineJoin = 'round'; const t = text || 'KHUYẾN MẠI', tx = bx + (bw - x.measureText(t).width) / 2, ty = by + bh / 2 + size * 0.36; x.strokeText(t, tx, ty); x.fillText(t, tx, ty); x.fillStyle = '#000'; x.strokeStyle = '#000';
+  font(x, size, 700); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = 1.8; x.lineJoin = 'round'; const t = text || 'KHUYẾN MẠI', tx = bx + (bw - x.measureText(t).width) / 2, ty = by + bh / 2 + size * 0.36; x.strokeText(t, tx, ty); x.fillText(t, tx, ty); x.fillStyle = '#000'; x.strokeStyle = '#000';
 }
 function shortD(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] : ''; }
 function footer(f, full) {
@@ -3038,30 +3029,30 @@ function bottomBlock(x, f, W, H, qy, qs, nsize) {
   nm.lines.forEach(l => { x.fillText(l, nx, y); y += nm.size + 3; });
   return { nx, nw, y };
 }
-// Giá gốc gạch ngang nằm SÁT bên trái giá mới to & đậm, cả cụm căn giữa cân đối (giống tem gốc BHX)
+// Giá gốc gạch ngang nằm sát bên trái giá mới (mảnh nét, không strokeText)
 function priceRight(x, W, base, price, unit, bigSize, smallSize, old, oldSize) {
   const ot = money(old), parts = priceParts(price, unit, false);
-  const gapOld = 10, gap1 = 4, gap2 = 3, maxTotal = W - 28;
-  let bs = bigSize, os = oldSize, ss = Math.max(smallSize, Math.round(bs * 0.36)), us = Math.max(22, Math.round(ss * 0.72));
+  const gapOld = 10, gap1 = 3, gap2 = 2, maxTotal = W - 28;
+  let bs = bigSize, os = oldSize, ss = smallSize || Math.round(bs * 0.38), us = Math.max(20, Math.round(ss * 0.72));
   let ow, m, total;
   for (;;) {
     font(x, os, 400); ow = x.measureText(ot).width;
     m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
     total = ow + gapOld + m.total;
-    if (total <= maxTotal || bs <= 46) break;
+    if (total <= maxTotal || bs <= 44) break;
     bs -= 4;
-    ss = Math.max(24, Math.round(bs * 0.36));
-    us = Math.max(20, Math.round(ss * 0.72));
+    ss = Math.max(22, Math.round(ss * 0.96));
+    us = Math.max(18, Math.round(ss * 0.72));
     os = Math.max(26, Math.round(oldSize * Math.min(1, bs / Math.max(1, bigSize) + 0.14)));
   }
   const x0 = Math.max(14, (W - total) / 2);
-  const oy = base - Math.round(bs * 0.12);
+  const oy = base - Math.round(bs * 0.10);
   font(x, os, 400);
-  drawHeavyText(x, ot, x0, oy, 0.8);
-  x.fillRect(x0 - 3, oy - Math.round(os * 0.32), ow + 6, 3);
+  x.fillText(ot, x0, oy);
+  x.fillRect(x0 - 3, oy - Math.round(os * 0.33), ow + 6, Math.max(2, Math.round(os * 0.065)));
   drawPriceGroup(x, x0 + ow + gapOld, base, parts, bs, ss, us, gap1, gap2, m);
 }
-// Tem khuyến mãi giảm giá (chuẩn build 11 + số giá đậm + tùy chọn giá thùng)
+// Tem khuyến mãi giảm giá (chuẩn build 11 + tùy chọn giá thùng)
 function drawGiam(f, W, H) {
   const [c, x] = cv(W, H), price = num(f.price), old = num(f.oprice), unit = (f.unit || '').trim() || 'Gói', s = H / 320;
   const cs = caseLine(f), save = caseSave(f);
@@ -3071,27 +3062,27 @@ function drawGiam(f, W, H) {
   if (old) {
     font(x, 40, 400); const t = money(old); leftW = x.measureText(t).width;
     const by = top + 64 * s;
-    drawHeavyText(x, t, 26, by, 0.8);
+    x.fillText(t, 26, by);
     x.fillRect(22, by - 14, leftW + 8, 3);
     if (price && old > price) { font(x, 21, 400, FONT, 'italic'); const sv = '(Tiết kiệm: ' + money(old - price) + 'đ)'; leftW = Math.max(leftW, x.measureText(sv).width); x.fillText(sv, 26, by + 40 * s); }
   }
-  const base = top + (cs ? 98 : 114) * s;
+  const base = top + (cs ? 98 : 112) * s;
   if (price) {
     const parts = priceParts(price, unit, false);
-    const gap1 = 4, gap2 = 3, avail = W - 20 - (leftW ? leftW + 34 : 20);
-    let bs = Math.round(126 * Math.min(1, s)), ss = Math.round(bs * 0.36), us = Math.max(22, Math.round(ss * 0.72)), m;
+    const gap1 = 3, gap2 = 2, avail = W - 20 - (leftW ? leftW + 34 : 20);
+    let bs = Math.round(116 * Math.min(1, s)), ss = 38, us = 27, m;
     for (;;) {
       m = measurePriceGroup(x, parts, bs, ss, us, gap1, gap2);
-      if (m.total <= avail || bs <= 44) break;
+      if (m.total <= avail || bs <= 40) break;
       bs -= 4;
-      ss = Math.max(24, Math.round(bs * 0.36));
-      us = Math.max(20, Math.round(ss * 0.72));
+      ss = Math.max(24, ss - 1);
+      us = Math.max(19, Math.round(ss * 0.72));
     }
     const x0 = W - 18 - m.total;
     drawPriceGroup(x, x0, base, parts, bs, ss, us, gap1, gap2, m);
   }
   if (cs) {
-    let sy = base + (save ? 22 : 28);
+    let sy = base + (save ? 22 : 26);
     if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 23; }
     fit(x, cs, 23, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
   }
@@ -3101,31 +3092,32 @@ function drawGiam(f, W, H) {
   if (f.star) star(x, W, H);
   return c;
 }
-// Tem khuyến mãi + thông điệp (khôi phục tỷ lệ chuẩn build 11 & số giá đậm giống tem gốc Ariel)
+// Tem khuyến mãi + thông điệp (chuẩn tỷ lệ build 11, số nét sắc không tô viền dày)
 function drawMsg(f, W, H) {
   const [c, x] = cv(W, H), price = num(f.price), unit = (f.unit || '').trim() || 'Túi', s = H / 400;
   const cs = caseLine(f), save = caseSave(f);
-  badge(x, 40, 18 * s, 320, 54 * s, 36 * Math.min(1, s * 1.1));
-  let y = 18 * s + 54 * s;
+  badge(x, 26, 18 * s, 308, 52 * s, 34 * Math.min(1, s * 1.08));
+  let y = 18 * s + 52 * s;
   if ((f.km || '').trim()) {
-    const m = wrapFit(x, f.km.toUpperCase(), 34 * Math.min(1, s * 1.1), W - 56, 2, 700);
+    const m = wrapFit(x, f.km.toUpperCase(), 32 * Math.min(1, s * 1.08), W - 56, 2, 700);
     font(x, m.size, 700); m.lines.forEach(l => { y += m.size + 6; center(x, l, W, y); });
   }
-  const qs = H >= 400 ? 86 : 70, qy = H - qs - (cs ? 18 : (f.xx ? 32 : 24)), old = num(f.oprice);
-  const extraH = cs ? (save ? 50 : 28) : 0;
-  const bandBot = qy - 12 - extraH;
-  const bandH = Math.max(72, bandBot - y);
-  const base = Math.round(bandBot - Math.max(6, bandH * 0.14));
+  const qs = H >= 400 ? 84 : 70, qy = H - qs - (cs ? 16 : (f.xx ? 32 : 24)), old = num(f.oprice);
+  const extraH = cs ? (save ? 48 : 26) : 0;
+  const maxBase = qy - 10 - extraH;
+  const base = (f.km || '').trim()
+    ? Math.min(maxBase, Math.round(y + (cs ? 96 : 104) * s))
+    : Math.min(maxBase, Math.round(y + Math.min(118 * s, (maxBase - y) * 0.62)));
   if (price) {
-    const bigMax = Math.max(58, Math.min(Math.round(138 * s), Math.floor((base - y - 8) / 0.73)));
-    const smallS = Math.round(bigMax * 0.36);
-    if (old && old > price) priceRight(x, W, base, price, unit, bigMax, smallS, old, Math.round(40 * Math.min(1, s * 1.1)));
+    const bigMax = Math.max(54, Math.min(Math.round(112 * s), Math.floor((base - y - 4) / 0.78)));
+    const smallS = Math.round(42 * Math.min(1, s * 1.08));
+    if (old && old > price) priceRight(x, W, base, price, unit, bigMax, smallS, old, Math.round(40 * Math.min(1, s * 1.08)));
     else priceSplit(x, W, base, price, unit, bigMax, smallS);
   }
   if (cs) {
-    let sy = base + (save ? 23 : 28);
-    if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 24; }
-    fit(x, cs, H >= 400 ? 24 : 20, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
+    let sy = base + (save ? 22 : 26);
+    if (save) { fit(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', 20, W - 40, 400); center(x, 'Mua Thùng tiết kiệm: ' + money(save) + 'đ', W, sy); sy += 23; }
+    fit(x, cs, H >= 400 ? 23 : 20, W - 40, 400, FONT, 'italic'); center(x, cs, W, sy);
   }
   const xxOn = f.xx, b = bottomBlock(x, f, W, H, qy, qs, (xxOn ? 24 : 26) * Math.min(1, s * 1.06));
   if (xxOn) {
@@ -3149,11 +3141,11 @@ function drawTang(f, W, H0) {
     const h = wrapFit(x, f.km.toUpperCase(), 32, W - 50, 3, 700);
     font(x, h.size, 700); h.lines.forEach(l => { y += h.size + 4; center(x, l, W, y); });
   }
-  const qs = 86, qy = H - qs - 18, extraH = cs ? (save ? 50 : 28) : 0;
-  const bandBot = qy - 12 - extraH, base = Math.round(bandBot - Math.max(8, (bandBot - y) * 0.14));
+  const qs = 84, qy = H - qs - 18, extraH = cs ? (save ? 48 : 26) : 0;
+  const bandBot = qy - 10 - extraH, base = Math.round(bandBot - Math.max(8, (bandBot - y) * 0.14));
   if (price) {
-    const bigMax = Math.max(60, Math.min(134, Math.floor((base - y - 8) / 0.73)));
-    priceSplit(x, W, base, price, unit, bigMax, Math.round(bigMax * 0.36));
+    const bigMax = Math.max(56, Math.min(114, Math.floor((base - y - 6) / 0.78)));
+    priceSplit(x, W, base, price, unit, bigMax, 40);
   }
   if (cs) {
     let sy = base + (save ? 23 : 28);
@@ -3806,9 +3798,10 @@ function parseOcrResult(r) {
   }
   return out;
 }
-let OCR_MODE = 'label';
+let OCR_MODE = LS.get('tem_ocr_mode', 'label') === 'pkg' ? 'pkg' : 'label';
 function setOcrMode(mode) {
   OCR_MODE = mode === 'pkg' ? 'pkg' : 'label';
+  LS.set('tem_ocr_mode', OCR_MODE);
   document.querySelectorAll('#ocrmode button').forEach(b => b.classList.toggle('on', b.dataset.om === OCR_MODE));
   $('ocrpkgbox').style.display = OCR_MODE === 'pkg' ? 'flex' : 'none';
   $('ocrhint').textContent = OCR_MODE === 'pkg'
@@ -3817,18 +3810,33 @@ function setOcrMode(mode) {
 }
 function parsePackageOcr(r) {
   const raw = String(r.text || '');
-  const lines = (Array.isArray(r.lines) && r.lines.length ? r.lines : raw.split('\n').map(t => ({ text: t, height: 0 })))
-    .map(l => ({ text: String(l.text || '').replace(/\s+/g, ' ').trim(), height: l.height || 0 }))
+  const lines = (Array.isArray(r.lines) && r.lines.length ? r.lines : raw.split('\n').map(t => ({ text: t, width: 0, height: 0 })))
+    .map(l => ({ text: String(l.text || '').replace(/\s+/g, ' ').trim(), width: l.width || 0, height: l.height || 0 }))
     .filter(l => l.text.length >= 2 && /[a-zA-Zà-ỹÀ-Ỹ0-9]/.test(l.text));
-  // Loại bỏ trùng lặp & dòng số thuần quá ngắn
-  const seen = new Set(), uniq = [];
+  const isVolToken = t => /\b\d+(?:[.,]\d+)?\s*(?:ml|l|g|gr|kg)\b/i.test(t);
+  const isVerticalEdge = l => l.width > 0 && l.height > 0 && l.height > l.width * 1.35;
+  const isGibberish = t => {
+    if (/%/.test(t)) return true;
+    if (!isVolToken(t) && /\d{4,}/.test(t) && /[a-zA-Zà-ỹÀ-Ỹ]/.test(t)) return true;
+    if (!isVolToken(t) && (t.match(/\d/g) || []).length >= 5) return true;
+    if (/^\d{1,4}$/.test(t)) return true;
+    return false;
+  };
+  const kwRe = /\b(sua|tuoi|tiet|trung|khong|co|duong|mi|pho|nuoc|giat|xa|rua|banh|keo|tra|ca phe|dau|bot|hat|nem|tuong|ot|mam|bich|hop|loc|goi|chai|tui|lon|hu|ml|kg|gr)\b/;
+  const seen = new Set(), kept = [];
   lines.forEach(l => {
     const k = fold(l.text);
-    if (seen.has(k) || /^\d{1,3}$/.test(l.text)) return;
-    seen.add(k); uniq.push(l);
+    if (seen.has(k) || isVerticalEdge(l) || isGibberish(l.text)) return;
+    seen.add(k);
+    let score = Math.min(l.height || 0, 90);
+    if (kwRe.test(k)) score += 35;
+    if (isVolToken(l.text)) score += 20;
+    if (/^[a-zà-ỹ\s]+$/i.test(l.text) && l.text.length >= 4) score += 15;
+    if (/[0-9]/.test(l.text) && !isVolToken(l.text)) score -= 20;
+    kept.push(Object.assign({}, l, { score }));
   });
-  uniq.sort((a, b) => (b.height || 0) - (a.height || 0));
-  const chips = uniq.slice(0, 14).map(l => l.text.toUpperCase());
+  kept.sort((a, b) => (b.score - a.score) || ((b.height || 0) - (a.height || 0)));
+  const chips = kept.slice(0, 14).map(l => l.text.toUpperCase());
   const code = r.barcode ? String(r.barcode).trim() : ((raw.match(/\b(\d{12,14})\b/) || [])[1] || '');
   const hit = code ? findByCode(code) : null;
   const topName = hit ? hit[1] : chips.slice(0, 2).join(' ');
@@ -3881,6 +3889,7 @@ function readOcrForm() {
   };
 }
 function handleOcrResponse(r) {
+  LS.set('tem_pending_ocr', '');
   if (!r || !r.ok) {
     if (r && r.error !== 'cancel') show('ocrmsg', 'bad', 'Không đọc được ảnh: ' + (r.error || 'lỗi không xác định'));
     else show('ocrmsg', 'info', 'Đã hủy chụp/chọn ảnh.');
@@ -3906,14 +3915,25 @@ function handleOcrResponse(r) {
   fillOcrForm(parsed);
   show('ocrmsg', 'ok', 'Đã tách xong thông tin từ ảnh' + (r.barcode ? ' (có mã QR: ' + r.barcode + ')' : '') + '. Bạn kiểm tra và chỉnh sửa lại nếu cần.');
 }
+window.__onPendingOcr = function(raw) {
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    LS.set('tem_pending_ocr', '');
+    setOcrMode(LS.get('tem_ocr_mode', 'label'));
+    go('ocr');
+    handleOcrResponse(obj);
+  } catch (e) {}
+};
 async function doOcrCamera() {
   if (NATIVE && typeof AndroidPrinter.ocrCamera === 'function') {
+    LS.set('tem_pending_ocr', '1');
     show('ocrmsg', 'info', OCR_MODE === 'pkg' ? 'Đang mở camera chụp bao bì…' : 'Đang mở camera chụp tem…');
     handleOcrResponse(await natCall(90000, id => AndroidPrinter.ocrCamera(id)));
   } else $('ocrfile').click();
 }
 async function doOcrGallery() {
   if (NATIVE && typeof AndroidPrinter.ocrGallery === 'function') {
+    LS.set('tem_pending_ocr', '1');
     show('ocrmsg', 'info', 'Đang mở thư viện ảnh…');
     handleOcrResponse(await natCall(90000, id => AndroidPrinter.ocrGallery(id)));
   } else $('ocrfile').click();
@@ -4222,17 +4242,25 @@ async function doLookupBHX(query, target, barcode) {
   const it = r.item;
   const nm = String(it.name || '').trim().toUpperCase();
   const pr = num(it.price), op = num(it.oprice);
+  const cp = num(it.cprice), cq = num(it.cqty);
+  const kmText = String(it.km || '').trim().toUpperCase();
   const unit = (it.unit || '').trim() || inferUnitFromName(nm) || 'Gói';
+  const bhxCode = String(it.code || '').trim();
   const bc = String(barcode || PENDING_BC || '').trim();
+  const finalCode = bc || bhxCode;
+  const sumExtra = (cp ? ' · Thùng ' + money(cp) + 'đ' : '') + (kmText ? ' · KM: ' + kmText : '');
 
   if (target === 'ocr') {
     if (nm) $('o-name').value = nm;
     if (pr) $('o-price').value = String(pr);
     $('o-oprice').value = op > pr ? String(op) : '';
+    if (cp) $('o-cprice').value = String(cp);
+    if (cq) $('o-cqty').value = String(cq);
+    if (kmText) $('o-km').value = kmText;
     if (unit) $('o-unit').value = unit;
-    if (bc && !$('o-code').value.trim()) $('o-code').value = bc;
-    if (op > pr) $('o-type').value = 'km';
-    show('ocrmsg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ.');
+    if (finalCode && !$('o-code').value.trim()) $('o-code').value = finalCode;
+    if (kmText || op > pr) $('o-type').value = 'km';
+    show('ocrmsg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ' + sumExtra + '.');
     return;
   }
   hideScanAct();
@@ -4240,35 +4268,83 @@ async function doLookupBHX(query, target, barcode) {
     if (nm) $('name').value = nm;
     if (pr) { $('price').value = String(pr); autoK(true); }
     $('unit').value = unit;
-    if (op > pr) { $('oprice').value = String(op); setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; }
-    if (bc && !$('code').value.trim()) $('code').value = bc;
+    if (op > pr) $('oprice').value = String(op); else $('oprice').value = '';
+    if (cp) $('cprice').value = String(cp);
+    if (cq) $('cqty').value = String(cq);
+    if (kmText) { $('km').value = kmText; setType('km', true); $('kmstyle').value = 'msg'; $('kmsize').value = '50'; }
+    else if (op > pr) { setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; }
+    if (finalCode && !$('code').value.trim()) $('code').value = finalCode;
     draw();
-    show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ.');
+    show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ' + sumExtra + '.');
     return;
   }
   // target === 'list'
   EDIT_QID = null;
   if (bc) PENDING_BC = bc;
   setForm({
-    type: op > pr ? 'km' : 'thuong',
-    kmstyle: op > pr ? 'giam' : 'msg',
-    kmsize: op > pr ? '40' : '50',
+    type: (kmText || op > pr) ? 'km' : 'thuong',
+    kmstyle: kmText ? 'msg' : (op > pr ? 'giam' : 'msg'),
+    kmsize: kmText ? '50' : (op > pr ? '40' : '50'),
     name: nm,
     price: pr ? String(pr) : '',
     oprice: op > pr ? String(op) : '',
     unit,
-    cprice: '',
-    cqty: '',
+    cprice: cp ? String(cp) : '',
+    cqty: cq ? String(cq) : '',
     showcprice: true,
-    code: bc,
+    code: finalCode,
     loc: '',
-    km: it.km || '',
+    km: kmText,
     copies: '1',
     qr: true,
     star: false
   });
-  show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ. In hoặc lưu để app nhớ cho lần sau!');
+  show('msg', 'ok', 'Đã lấy từ Bách Hóa Xanh: ' + nm + ' — ' + money(pr) + 'đ' + sumExtra + '. In hoặc lưu để app nhớ cho lần sau!');
   go('detail');
+}
+async function scanIntoField(target) {
+  const mt = target === 'ocr' ? 'ocrmsg' : 'msg';
+  let r;
+  if (NATIVE && typeof AndroidPrinter.scan === 'function') r = await natScan();
+  else if ('BarcodeDetector' in window && navigator.mediaDevices) r = await webScan();
+  else { show(mt, 'bad', 'Máy này chưa hỗ trợ quét mã.'); return; }
+  if (!r || !r.ok) { if (r && r.error !== 'cancel') show(mt, 'bad', 'Không quét được: ' + r.error); return; }
+  const v = String(r.value || '').trim();
+  if (!v) return;
+  const hit = findByCode(v);
+  const info = hit ? infoOf(hit[0]) : infoOf(v);
+  if (target === 'ocr') {
+    $('o-code').value = v;
+    if (hit && !$('o-name').value.trim()) $('o-name').value = hit[1];
+    if (info) {
+      if (info.p && !num($('o-price').value)) $('o-price').value = String(info.p);
+      if (info.o && info.p && info.o > info.p && !num($('o-oprice').value)) $('o-oprice').value = String(info.o);
+      if (info.cprice && !num($('o-cprice').value)) $('o-cprice').value = String(info.cprice);
+      if (info.cqty && !num($('o-cqty').value)) $('o-cqty').value = String(info.cqty);
+      if (info.loc && !$('o-loc').value.trim()) $('o-loc').value = info.loc;
+      if (info.unit && !$('o-unit').value.trim()) $('o-unit').value = info.unit;
+      if (info.m && !$('o-km').value.trim()) { $('o-km').value = info.m; $('o-type').value = 'km'; }
+    }
+    const f = readOcrForm();
+    if (f.name && num(f.price)) rememberProduct(f, v);
+    show('ocrmsg', 'ok', 'Đã quét mã: ' + v + (hit ? ' (' + hit[1] + ')' : '') + '.');
+    return;
+  }
+  $('code').value = v;
+  if (hit && !$('name').value.trim()) $('name').value = hit[1];
+  if (info) {
+    if (info.p && !num($('price').value)) { $('price').value = String(info.p); autoK(true); }
+    if (info.o && info.p && info.o > info.p && !num($('oprice').value)) $('oprice').value = String(info.o);
+    if (info.cprice && !num($('cprice').value)) $('cprice').value = String(info.cprice);
+    if (info.cqty && !num($('cqty').value)) $('cqty').value = String(info.cqty);
+    if (info.loc && !$('loc').value.trim()) $('loc').value = info.loc;
+    if (info.unit && !$('unit').value.trim()) $('unit').value = info.unit;
+    if (info.m && !$('km').value.trim()) { $('km').value = info.m; setType('km', true); $('kmstyle').value = 'msg'; $('kmsize').value = '50'; }
+  }
+  draw();
+  const fd = form();
+  if ((fd.name || '').trim() && num(fd.price)) rememberProduct(fd, v);
+  show('msg', 'ok', 'Đã quét mã QR/vạch: ' + v + ' — đã gắn vào tem và tự nhớ cho lần sau.');
 }
 function natScan() { return new Promise(res => { const id = ++CBN; CBS[id] = res; AndroidPrinter.scan(id); }); }
 function webScan() {
@@ -4538,9 +4614,15 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
     setTimeout(() => $(nm ? 'price' : 'name').focus(), 250);
   };
 
+  setOcrMode(LS.get('tem_ocr_mode', 'label'));
   document.querySelectorAll('#ocrmode button').forEach(b => b.onclick = () => setOcrMode(b.dataset.om));
+  $('o-scan').onclick = () => scanIntoField('ocr');
+  $('d-scan').onclick = () => scanIntoField('detail');
   $('ocrlookup').onclick = () => {
-    const q = $('o-name').value.trim() || $('o-code').value.trim();
+    let q = $('o-name').value.trim() || $('o-code').value.trim();
+    if (OCR_MODE === 'pkg' && q && !/^\d{8,14}$/.test(q)) {
+      q = q.replace(/[^a-zA-Z0-9à-ỹÀ-Ỹ\s.,-]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
     doLookupBHX(q, 'ocr', $('o-code').value.trim());
   };
   $('ocrchips').addEventListener('click', e => {
@@ -4684,8 +4766,11 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', goBack));
   document.querySelectorAll('[data-hf]').forEach(b => b.onclick = () => { HF = b.dataset.hf; document.querySelectorAll('[data-hf]').forEach(x => x.classList.toggle('on', x === b)); showHist(); });
   window.addEventListener('hashchange', route);
-  if (!location.hash) location.replace('#home');
+  const hasPendingOcr = LS.get('tem_pending_ocr', '') === '1';
+  if (!location.hash) location.replace(hasPendingOcr ? '#ocr' : '#home');
   route(); draw();
+  if (hasPendingOcr) show('ocrmsg', 'info', 'Đang xử lý ảnh vừa chụp…');
+  if (NATIVE && typeof AndroidPrinter.consumePendingOcr === 'function') AndroidPrinter.consumePendingOcr();
   if (NATIVE || location.protocol.startsWith('http')) doPing();
 })();
 }
