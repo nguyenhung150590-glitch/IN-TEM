@@ -3889,6 +3889,14 @@ function readOcrForm() {
     copies: '1'
   };
 }
+function savedEditFor(code, name) {
+  if (code) {
+    const h = findByCode(code), keys = [code]; if (h) keys.unshift(h[0]);
+    for (const k of keys) if (MASTER[k] && MASTER[k].u) { const it = infoOf(k); if (it && it._userEdit !== false && (it._userEdit || !PROMO.items[k])) return [k, MASTER[k]]; }
+    return null;
+  }
+  return name ? findSavedByName(name, true) : null;
+}
 function handleOcrResponse(r) {
   LS.set('tem_pending_ocr', '');
   if (!r || !r.ok) {
@@ -3913,8 +3921,27 @@ function handleOcrResponse(r) {
     return;
   }
   const parsed = parseOcrResult(r);
+  let note = '';
+  const saved = savedEditFor(parsed.code, parsed.name);
+  if (saved) {
+    const e = saved[1];
+    if (!parsed.code && !/^SP\d{8}$/.test(saved[0])) parsed.code = saved[0];
+    if (e.n) parsed.name = e.n;
+    if (parsed.type === 'km' || e.m) {
+      const photoKm = parsed.km;
+      parsed.km = e.m || '';
+      if (e.m) parsed.type = 'km';
+      if (e.o && e.p && e.o > e.p) parsed.oprice = String(e.o);
+      if (photoKm && fold(photoKm) !== fold(parsed.km)) note = ' Đã dùng nội dung KM anh đã sửa & lưu (chữ đọc từ ảnh: "' + photoKm + '").';
+      else if (parsed.km) note = ' Đã dùng nội dung KM anh đã lưu.';
+    }
+    if (!num(parsed.cprice) && e.cprice) parsed.cprice = String(e.cprice);
+    if (!num(parsed.cqty) && e.cqty) parsed.cqty = String(e.cqty);
+    if (!parsed.loc && e.loc) parsed.loc = e.loc;
+    if (e.unit) parsed.unit = e.unit;
+  }
   fillOcrForm(parsed);
-  show('ocrmsg', 'ok', 'Đã tách xong thông tin từ ảnh' + (r.barcode ? ' (có mã QR: ' + r.barcode + ')' : '') + '. Bạn kiểm tra và chỉnh sửa lại nếu cần.');
+  show('ocrmsg', 'ok', 'Đã tách xong thông tin từ ảnh' + (r.barcode ? ' (có mã QR: ' + r.barcode + ')' : '') + '.' + note + ' Bạn kiểm tra và chỉnh sửa lại nếu cần.');
 }
 window.__onPendingOcr = function(raw) {
   try {
@@ -4019,12 +4046,30 @@ function masterInfo() {
     ? 'Bộ nhớ máy đang giữ giá ' + n + ' sản phẩm (tự nhớ khi in/lưu & từ bảng giá tổng).'
     : 'Chưa nạp bảng giá tổng. Bạn có thể nạp file .xlsx/.csv danh mục giá tổng hoặc để app tự nhớ dần mỗi khi in/lưu sản phẩm.';
 }
+// Tìm SP đã lưu theo tên (tem không có mã vạch / OCR đọc tên hơi khác nhau)
+function nameTokens(n) { return fold(n).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w.length >= 2); }
+function findSavedByName(name, userOnly) {
+  const a = nameTokens(name); if (a.length < 2) return null;
+  const key = a.join(' '); let best = null, bs = 0;
+  for (const c in MASTER) {
+    const e = MASTER[c]; if (!e || !e.n || (userOnly && !e.u)) continue;
+    const b = nameTokens(e.n); if (!b.length) continue;
+    if (b.join(' ') === key) return [c, e];
+    const da = a.filter(w => /\d/.test(w)).sort().join(' '), db = b.filter(w => /\d/.test(w)).sort().join(' ');
+    if (da !== db) continue;
+    const sb = new Set(b); let inter = 0; a.forEach(w => { if (sb.has(w)) inter++; });
+    const sc = inter / (a.length + b.length - inter);
+    if (sc > bs || (sc === bs && best && (+e.ts || 0) > (+best[1].ts || 0))) { bs = sc; best = [c, e]; }
+  }
+  return bs >= 0.75 ? best : null;
+}
 function rememberProduct(f, extraBarcode, soft) {
   if (!f) return;
   const price = num(f.price), nm = String(f.name || '').replace(/\s+/g, ' ').trim().toUpperCase();
   if (!price || !nm) return;
   let code = String(f.code || '').trim();
-  if (!code) code = hashCodeKey(nm);
+  if (code && !MASTER[code] && !PROMO.items[code]) { const h = findByCode(code); if (h && h[0] !== code && (MASTER[h[0]] || PROMO.items[h[0]])) { extraBarcode = extraBarcode || code; code = h[0]; } }
+  if (!code) { const sv = findSavedByName(nm); code = sv ? sv[0] : hashCodeKey(nm); }
   const prev = MASTER[code] || {};
   // In lại tem cũ trong hàng đợi/lịch sử không được ghi đè nội dung người dùng vừa sửa
   if (soft && prev.u && (+prev.ts || 0) > (+f.qts || 0)) return;
