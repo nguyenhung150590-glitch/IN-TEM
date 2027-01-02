@@ -3384,17 +3384,18 @@ function updateQBadge() {
   const n = getQueue().length, b = $('qbadge');
   b.textContent = n; b.classList.toggle('on', n > 0);
 }
-function addToQueue(f, quiet) {
+function addToQueue(f, quiet, soft) {
   const arr = getQueue();
   const item = Object.assign({}, f, {
     type: normType(f.type),
     copies: Math.max(1, Math.min(50, parseInt(f.copies) || 1)),
     checked: true,
+    qts: soft ? (+f.qts || 0) : Date.now(),
     qid: 'q_' + Date.now() + '_' + Math.floor(Math.random() * 1e5)
   });
   arr.unshift(item);
   saveQueue(arr);
-  rememberProduct(item);
+  rememberProduct(item, '', soft);
   if (!quiet) show('msg', 'ok', 'Đã thêm "' + (item.name || 'tem').slice(0, 28) + '" (' + TN[item.type] + ') vào hàng đợi.');
   if (curView() === 'queue') renderQueue();
   return item;
@@ -3451,7 +3452,7 @@ async function printQueue() {
       show('qmsg', 'info', 'Đang gửi ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu) tới ' + ip + '…');
       try {
         const j = await tSend(ip, buf);
-        if (j.ok) { sent.forEach(it => { addHist(it, true); rememberProduct(it); }); msgs.push('Đã in ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu).'); pstat(true, ip + ' sẵn sàng'); }
+        if (j.ok) { sent.forEach(it => { addHist(it, true); rememberProduct(it, '', true); }); msgs.push('Đã in ' + totalT + ' tem nhiệt (' + sent.length + ' mẫu).'); pstat(true, ip + ' sẵn sàng'); }
         else { okAll = false; msgs.push('Lỗi in nhiệt: ' + j.error); pstat(false, 'Lỗi khi in'); }
       } catch (e) { okAll = false; msgs.push('Không gửi được tới máy in nhiệt.'); }
     }
@@ -3461,7 +3462,7 @@ async function printQueue() {
     const validA4 = a4s.filter(it => num(it.price) && (it.name || '').trim());
     if (validA4.length) {
       const r = await printA4Pages(validA4);
-      if (r.ok) { validA4.forEach(it => { addHist(it, true); rememberProduct(it); }); msgs.push('Đã mở trình in ' + r.pages + ' trang A4 (297×210 mm).'); }
+      if (r.ok) { validA4.forEach(it => { addHist(it, true); rememberProduct(it, '', true); }); msgs.push('Đã mở trình in ' + r.pages + ' trang A4 (297×210 mm).'); }
       else { okAll = false; msgs.push('Lỗi in A4: ' + r.error); }
     }
   }
@@ -3957,7 +3958,7 @@ function showHist() {
     return '<div class="pi">' + thumb(x.name) + '<div class="pb"><div class="pn">' + esc(x.name || '(chưa có tên)') + '</div><div class="pm">' + TN[t] + (num(x.price) ? ' · <b style="color:var(--g)">' + money(num(x.price)) + 'đ' + (t !== 'a4' ? '/' + esc(x.unit || 'Gói') : '') + '</b>' : '') + '</div><div class="pm">' + (x.printed ? 'Đã in ' : 'Đã lưu ') + new Date(x.at).toLocaleDateString('vi-VN') + '</div></div><div class="pa"><button class="btn sm soft" data-use="' + i + '">Dùng</button><button class="btn sm pri" data-qadd="' + i + '">+ Đợi</button><button class="btn sm red" data-del="' + i + '">Xóa</button></div></div>';
   }).join('') : '<div class="empty">' + (all.length ? 'Không có tem nào ở mục này.' : 'Tem nào anh in hoặc lưu sẽ hiện ở đây để in lại nhanh.') + '</div>';
   box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { EDIT_QID = null; setForm(hist()[+b.dataset.use]); go('detail'); });
-  box.querySelectorAll('[data-qadd]').forEach(b => b.onclick = () => { addToQueue(hist()[+b.dataset.qadd], true); b.textContent = '✓'; });
+  box.querySelectorAll('[data-qadd]').forEach(b => b.onclick = () => { addToQueue(hist()[+b.dataset.qadd], true, true); b.textContent = '✓'; });
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Chắc?'; return; } const h = hist(); h.splice(+b.dataset.del, 1); LS.set('tem_hist', h); showHist(); });
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -3983,11 +3984,22 @@ function hashCodeKey(name) {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return 'SP' + String(h).padStart(8, '0').slice(-8);
 }
+// Thời điểm dữ liệu KM của 1 SP được nạp (file mới có ts; dữ liệu cũ/gốc dùng ngày thay đổi)
+function promoTs(p) {
+  if (!p) return 0;
+  if (p.ts) return +p.ts || 0;
+  const t = Date.parse((p.d || '') + 'T23:59:59');
+  return isNaN(t) ? 0 : t;
+}
 function infoOf(code) {
   if (!code) return null;
   const p = PROMO.items[code] || null;
   const m = MASTER[code] || null;
   if (!p && !m) return null;
+  // Người dùng đã tự sửa & lưu sau lần nạp file KM -> nội dung đã sửa được ưu tiên
+  if (p && m && m.u && (+m.ts || 0) >= promoTs(p)) {
+    return Object.assign({}, p, m, { d: m.d !== undefined ? m.d : p.d, _fromMaster: true, _userEdit: true });
+  }
   if (p && p.p) {
     return Object.assign({}, m || {}, p, {
       cprice: p.cprice || (m && m.cprice) || 0,
@@ -4007,30 +4019,42 @@ function masterInfo() {
     ? 'Bộ nhớ máy đang giữ giá ' + n + ' sản phẩm (tự nhớ khi in/lưu & từ bảng giá tổng).'
     : 'Chưa nạp bảng giá tổng. Bạn có thể nạp file .xlsx/.csv danh mục giá tổng hoặc để app tự nhớ dần mỗi khi in/lưu sản phẩm.';
 }
-function rememberProduct(f, extraBarcode) {
+function rememberProduct(f, extraBarcode, soft) {
   if (!f) return;
   const price = num(f.price), nm = String(f.name || '').replace(/\s+/g, ' ').trim().toUpperCase();
   if (!price || !nm) return;
   let code = String(f.code || '').trim();
   if (!code) code = hashCodeKey(nm);
   const prev = MASTER[code] || {};
-  MASTER[code] = {
+  // In lại tem cũ trong hàng đợi/lịch sử không được ghi đè nội dung người dùng vừa sửa
+  if (soft && prev.u && (+prev.ts || 0) > (+f.qts || 0)) return;
+  const t = f.type ? normType(f.type) : '';
+  const hideKm = t === 'thuong' || (t === 'km' && f.kmstyle === 'giam');
+  const kmVal = ('km' in f) ? (hideKm ? '' : String(f.km || '').replace(/\s+/g, ' ').trim()) : (prev.m || '');
+  const opVal = ('oprice' in f) ? (t === 'thuong' ? 0 : num(f.oprice)) : (prev.o || 0);
+  const rec = {
     n: nm,
     p: price,
-    o: num(f.oprice) || prev.o || 0,
+    o: opVal,
     unit: (f.unit || '').trim() || prev.unit || inferUnitFromName(nm) || 'Gói',
-    cprice: num(f.cprice) || prev.cprice || 0,
-    cqty: num(f.cqty) || prev.cqty || 0,
-    loc: (f.loc || '').trim() || prev.loc || '',
-    m: (f.km || '').trim() || prev.m || '',
-    at: todayIso()
+    cprice: ('cprice' in f) ? num(f.cprice) : (prev.cprice || 0),
+    cqty: ('cqty' in f) ? num(f.cqty) : (prev.cqty || 0),
+    loc: ('loc' in f) ? String(f.loc || '').trim() : (prev.loc || ''),
+    m: kmVal,
+    d: ('d1' in f) ? String(f.d1 || '') : (prev.d || ''),
+    at: todayIso(),
+    ts: soft ? (+prev.ts || 0) : Date.now(),
+    u: soft ? (prev.u || 0) : 1
   };
-  LS.set('tem_master', MASTER);
+  MASTER[code] = rec;
+  // Đồng bộ các mã trùng (mã vạch <-> mã SP) để quét mã nào cũng ra nội dung mới
   const bc = String(extraBarcode || PENDING_BC || '').replace(/\D/g, '') || String(extraBarcode || PENDING_BC || '').trim();
-  if (bc && bc !== code) {
-    const bm = bcMap(); bm[bc] = code; LS.set('tem_bcmap', bm);
-    if (PENDING_BC) PENDING_BC = '';
-  }
+  const bmap = bcMap(), alias = new Set();
+  if (bc && bc !== code) { bmap[bc] = code; LS.set('tem_bcmap', bmap); if (PENDING_BC) PENDING_BC = ''; if (MASTER[bc]) alias.add(bc); }
+  if (bmap[code] && bmap[code] !== code) alias.add(bmap[code]);
+  for (const k in bmap) if (bmap[k] === code && k !== code && MASTER[k]) alias.add(k);
+  alias.forEach(k => { if (MASTER[k] || PROMO.items[k]) MASTER[k] = Object.assign({}, MASTER[k] || {}, rec); });
+  LS.set('tem_master', MASTER);
   mergeCat();
   masterInfo();
 }
@@ -4046,7 +4070,9 @@ function mergeMasterItems(items, bcLinks) {
       cqty: b.cqty || prev.cqty || 0,
       loc: b.loc || prev.loc || '',
       m: b.m || prev.m || '',
-      at: b.d || todayIso()
+      at: b.d || todayIso(),
+      ts: Date.now(),
+      u: 0
     });
   }
   LS.set('tem_master', MASTER);
@@ -4147,6 +4173,8 @@ function parseSheetRows(buf, name, strictPromo) {
 }
 function parsePromo(buf, name) {
   const res = parseSheetRows(buf, name, true);
+  const now = Date.now();
+  for (const c in res.items) res.items[c].ts = now;
   if (Object.keys(res.bcLinks).length) {
     const bm = bcMap(); for (const k in res.bcLinks) bm[k] = res.bcLinks[k]; LS.set('tem_bcmap', bm);
   }
@@ -4195,7 +4223,9 @@ function applyProduct(code, name, quiet) {
     else if (it.o && it.p && it.p < it.o) { setType('km', true); $('kmstyle').value = 'giam'; $('kmsize').value = '40'; $('oprice').value = it.o; }
     else if (TYPE !== 'a4') setType('thuong', true);
     if (!quiet) {
-      show('msg', 'info', it._fromMaster
+      show('msg', 'info', it._userEdit
+        ? 'Đã lấy nội dung anh đã sửa & lưu: ' + money(it.p) + 'đ' + (it.m ? ' · KM: ' + it.m : '') + '.'
+        : it._fromMaster
         ? 'Đã lấy giá nhớ sẵn trong máy: ' + money(it.p) + 'đ' + (it.cprice ? ' (Thùng ' + money(it.cprice) + 'đ)' : '') + '.'
         : (it.m ? 'Có khuyến mãi: ' + it.m + '. App đã chọn tem Khuyến mại + thông điệp.' : (it.o && it.p < it.o) ? 'Đang giảm giá ' + money(it.o) + ' → ' + money(it.p) + 'đ. App đã chọn tem Khuyến mại giảm giá.' : 'Giá mới ' + money(it.p) + 'đ (' + (it.why || 'cập nhật') + ' ngày ' + dmy(it.d) + ').'));
     }
@@ -4522,7 +4552,7 @@ function addSelectedToQueue() {
     applyProduct(c, p[1], true);
     const f = form(); f.copies = '1';
     if (!num(f.price)) { skip++; continue; }
-    addToQueue(f, true); added++;
+    addToQueue(f, true, true); added++;
   }
   setForm(saved);
   LSEL.clear(); renderList();
@@ -4544,7 +4574,7 @@ async function printMany() {
   $('selprint').disabled = true; show('smsg', 'info', 'Đang gửi ' + done.length * copies + ' tem tới ' + ip + '…');
   try {
     const j = await tSend(ip, all);
-    if (j.ok) { done.forEach(f => { addHist(f, true); rememberProduct(f); }); LSEL.clear(); renderList(); pstat(true, ip + ' sẵn sàng'); show('smsg', 'ok', 'Đã in ' + done.length + ' sản phẩm (' + done.length * copies + ' tem).' + (skip.length ? ' Bỏ qua ' + skip.length + ' SP chưa có giá.' : '')); }
+    if (j.ok) { done.forEach(f => { addHist(f, true); rememberProduct(f, '', true); }); LSEL.clear(); renderList(); pstat(true, ip + ' sẵn sàng'); show('smsg', 'ok', 'Đã in ' + done.length + ' sản phẩm (' + done.length * copies + ' tem).' + (skip.length ? ' Bỏ qua ' + skip.length + ' SP chưa có giá.' : '')); }
     else { show('smsg', 'bad', 'Không in được: ' + j.error); pstat(false, 'Lỗi khi in'); }
   } catch (e) { show('smsg', 'bad', 'Không gửi được tới máy in.'); }
   $('selprint').disabled = false;
@@ -4715,7 +4745,7 @@ CAT.forEach(p => p.f = fold(p[1] + ' ' + p[0]));
     if (!(f.name || '').trim()) { show('msg', 'bad', 'Nhập tên sản phẩm trước khi thêm vào hàng đợi.'); return; }
     if (EDIT_QID) {
       const arr = getQueue(), idx = arr.findIndex(x => x.qid === EDIT_QID);
-      if (idx >= 0) { arr[idx] = Object.assign({}, arr[idx], f, { type: normType(f.type) }); saveQueue(arr); rememberProduct(f); EDIT_QID = null; show('msg', 'ok', 'Đã cập nhật tem trong hàng đợi.'); return; }
+      if (idx >= 0) { arr[idx] = Object.assign({}, arr[idx], f, { type: normType(f.type), qts: Date.now() }); saveQueue(arr); rememberProduct(f); EDIT_QID = null; show('msg', 'ok', 'Đã cập nhật tem trong hàng đợi.'); return; }
       EDIT_QID = null;
     }
     addToQueue(f, false);
